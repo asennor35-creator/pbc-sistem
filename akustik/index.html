@@ -180,7 +180,8 @@ if(!TM[S.mT])S.mT='chunk';if(!['A','B','C'].includes(S.lay))S.lay='A';if(S.mP!==
 let PR={};try{PR=JSON.parse(localStorage.getItem('pbcak_pr')||'{}')}catch(e){}
 let RES=null,ALL=null,tab='plan',showLbl=true;
 const pcol=()=>PAL[S.pal].c;
-const pmodel=()=>S.mP==='auto'?recList()[0]:S.mP;
+// otomatis: ruang podcast & studio mixing butuh serapan besar → panel kain kotak (paling tebal); ruang lain ikut rekomendasi pertama
+const pmodel=()=>S.mP==='auto'?((S.use==='podcast'||S.use==='mixing')?'kotak':recList()[0]):S.mP;
 const LAYS={A:{id:'Berjajar rapi',en:'Neat row'},B:{id:'Kelompok / feature wall',en:'Feature cluster'},C:{id:'Dinamis zig-zag',en:'Dynamic zig-zag'}};
 const CLU=['hex','bulat','batu','tri'];
 function gp(m,lay,H){const M=PM[m],w=M.w,h=M.h==='full'?Math.min(2.4,H-.3):M.h,tall=M.h==='full'||h>=1.5;
@@ -437,6 +438,75 @@ function analyse(pkg){
   if(added)notes.push(L(`Model ${PM[mk].id.toLowerCase()} saja belum cukup menyerap untuk ruang ini, jadi ditambah ${added} panel kain kotak 10 cm (warna sama) sebagai pendukung.`,`The chosen model alone is not enough here, so ${added} thick fabric panels were added in the same colours.`))}
  const hard=MAT.wall[S.wall].a[3]<.12;const covW=w=>items.filter(i=>(i.t==='panel')&&i.wall===w&&i.y0<1.8&&i.y0+i.h>.9).reduce((t,i)=>t+i.w,0)/len[w];
  const fth=pkg==='hemat'?.13:.26;if(hard)[['L','R'],['F','B']].forEach(([a,b])=>{let guard=0,dead={};while(covW(a)+covW(b)<fth&&guard++<14){const ws=[a,b].filter(w=>!dead[w]).sort((x,y)=>covW(x)-covW(y));if(!ws.length)break;const w=ws[0],o=w===a?b:a;const taken=items.filter(i=>i.wall===o||i.wall===w).map(i=>i.pos);const cand=[];for(let p=.5;p<=len[w]-.5;p+=.25)cand.push([p,taken.length?Math.min(...taken.map(t=>Math.abs(t-p))):9]);cand.sort((x,y)=>y[1]-x[1]);let okp=false;for(const [p] of cand){if(place(w,p,cy,'flutter')||place(w,p,cy,'flutter','kotak')){okp=true;break}}if(!okp)dead[w]=1}A1=after();T1=rtOf(V,A1)});
+ // ---- TIDY (26 Nov 2026): rapikan per dinding — satu model, satu garis tinggi, jarak seragam, berpusat di titik akustik, simetris kiri–kanan / depan–belakang ----
+ if(!PM[mk].diff&&mk!=='head'){
+  const ANCH=['refl','head','front','behind','bg','face','rear'];
+  const tallM=PM[mk].h==='full'||ph(mk)>=1.5;
+  const GAP=mk==='wave'?.02:mk==='arch'?.3:tallM?(S.lay==='B'?.02:.12):S.lay==='B'?.03:.12;
+  items.forEach(i=>{if(i.t==='panel'&&i.m!==mk&&i.role!=='head'&&!PM[i.m].diff){i.m=mk;i.w=PM[mk].w;i.h=ph(mk);i.d=PM[mk].d}});
+  const onW=w=>items.filter(i=>i.t==='panel'&&i.wall===w&&i.m===mk&&i.role!=='row2');
+  const yLine=w=>{const P=onW(w);const ear=P.some(i=>['refl','front','rear'].includes(i.role))?earT:P.some(i=>['behind','bg','face'].includes(i.role))?earS:cy;return py(mk,ear)};
+  const freeInt=(w,y0,h,all)=>{const lo=edge(),hi=len[w]-edge();let iv=[[lo,hi]];ops.concat(blk,items.filter(i=>(i.t==='panel'||i.t==='diff')&&i.wall===w&&(all||!(i.m===mk&&i.role!=='row2'))).map(i=>({wall:i.wall,pos:i.pos,w:i.w,sill:i.y0,h:i.h}))).filter(o=>o.wall===w&&y0<o.sill+o.h+.03&&y0+h>o.sill-.03).forEach(o=>{const a=o.pos-o.w/2-.05,b=o.pos+o.w/2+.05;iv=iv.flatMap(([x,y])=>b<=x||a>=y?[[x,y]]:[[x,a],[b,y]].filter(([u,v])=>v-u>.05))});return iv};
+  const arrange=(w,nWant,o={})=>{const om=o.m||mk,M=PM[om],pw=M.w,h=ph(om),y0=o.y0!=null?o.y0:yLine(w),zz=!o.m&&S.lay==='C'&&!tallM,gap=o.m?.15:GAP,iv=freeInt(w,y0,h+(zz?.25:0),o.all);
+   const P=o.m?[]:onW(w),anc=P.filter(i=>ANCH.includes(i.role)).map(i=>i.pos);const ctr=o.ctr!=null?o.ctr:anc.length?anc.reduce((a,b)=>a+b,0)/anc.length:len[w]/2;
+   const big=kind==='venue'||kind==='speech'||len[w]>=5.5;let n=nWant;if(!n)return [];let slots=[];
+   if(big){const U=iv.filter(([a,b])=>b-a>=pw),use=U.length;if(use>1&&use>=n&&use<=n+1)return U.map(([a,b])=>({pos:(a+b)/2,y0,w:pw,h}))}// ritme: satu panel di setiap bidang di antara jendela/pintu
+   const T=n*pw+(n-1)*gap;
+   if(!big){let best=null;iv.forEach(([a,b])=>{if(b-a<T)return;const c=clamp(ctr,a+T/2,b-T/2);if(!best||Math.abs(c-ctr)<Math.abs(best-ctr))best=c});
+    if(best!=null){for(let k=0;k<n;k++)slots.push(best-T/2+pw/2+k*(pw+gap))}}
+   if(!slots.length){const cap=iv.map(([a,b])=>Math.max(0,Math.floor((b-a+gap)/(pw+gap))));const tot=cap.reduce((a,b)=>a+b,0);const take=Math.min(n,tot);
+    const Lf=iv.reduce((s,[a,b],k)=>s+(cap[k]?b-a:0),0);let alloc=iv.map(([a,b],k)=>cap[k]?Math.min(cap[k],Math.floor(take*(b-a)/Lf)):0);let left=take-alloc.reduce((a,b)=>a+b,0);
+    const ord=iv.map((x,k)=>k).sort((x,y)=>(iv[y][1]-iv[y][0])-(iv[x][1]-iv[x][0]));while(left>0){let moved=false;for(const k of ord){if(left>0&&alloc[k]<cap[k]){alloc[k]++;left--;moved=true}}if(!moved)break}
+    iv.forEach(([a,b],k)=>{const m=alloc[k];if(!m)return;const pitch=(b-a)/m;const pp=Math.max(pitch,pw+gap);const span=pp*(m-1);const c0=(a+b)/2-span/2;for(let j=0;j<m;j++)slots.push(c0+j*pp)})}
+   return slots.sort((a,b)=>a-b).map((x,k)=>({pos:x,y0:zz?y0+(k%2?.25:0)-.12:y0,w:pw,h}))};
+  const earOf=w=>{const P=onW(w);return P.some(i=>['refl','front','rear'].includes(i.role))?earT:P.some(i=>['behind','bg','face'].includes(i.role))?earS:cy};
+  const apply=(w,sl,keep)=>{const P=onW(w),isA=i=>ANCH.includes(i.role)?0:1;const ch=P.slice().sort((a,b)=>isA(a)-isA(b)).slice(0,sl.length).sort((a,b)=>a.pos-b.pos);const ex=P.filter(i=>!ch.includes(i));const ear=earOf(w);const gid=++GID;
+   ch.forEach((it,k)=>{Object.assign(it,sl[k]);it.gid=gid});ex.forEach(it=>items.splice(items.indexOf(it),1));
+   // model pilihan tidak muat (mis. di antara jendela): titik akustik penting tetap ditangani panel kain kotak, disusun rapi satu garis
+   const exA=ex.filter(i=>!isA(i));if(keep&&exA.length&&mk!=='kotak'){const n=exA.length;const ctr=exA.reduce((t,i)=>t+i.pos,0)/n;
+    const ks=arrange(w,n,{m:'kotak',y0:py('kotak',ear),all:1,ctr});const gk=++GID;ks.forEach((q,k)=>{const src=exA[k]||exA[0];add({t:'panel',m:'kotak',wall:w,pos:q.pos,w:q.w,h:q.h,y0:q.y0,d:PM.kotak.d,role:src.role,gid:gk,sub:1})});if(ks.length)subW.add(w)}};
+  const subW=new Set();
+  const plan={};['L','R','F','B'].forEach(w=>plan[w]=arrange(w,onW(w).length));
+  const ok=(w,sl)=>sl.every(s=>freeInt(w,s.y0,s.h).some(([x,y])=>s.pos-s.w/2>=x-1e-6&&s.pos+s.w/2<=y+1e-6));
+  // pasangan dinding berhadapan: jumlah sama, garis tinggi sama, posisi dicerminkan bila jendela/pintu mengizinkan
+  const pairPlan=(a,b,n)=>{for(let k=n;k>=1;k--){const pa=arrange(a,k),pb=arrange(b,k);const fa=pa.length>=k,fb=pb.length>=k;
+    if(fa&&ok(b,pa))return [pa,pa.map(s=>({...s}))];if(fb&&ok(a,pb))return [pb.map(s=>({...s})),pb];if(fa&&fb&&pa.length===pb.length)return [pa,pb]}
+   return [arrange(a,n),arrange(b,n)]};
+  const both=(a,b)=>arrange(a,1).length&&arrange(b,1).length;
+  [['L','R'],['F','B']].forEach(([a,b])=>{const na=plan[a].length,nb=plan[b].length;if(!na&&!nb)return;
+   if(both(a,b)){const n=Math.max(1,Math.ceil((na+nb)/2));[plan[a],plan[b]]=pairPlan(a,b,n)}
+   [a,b].forEach(w=>{const need=plan[w].length-onW(w).length;for(let k=0;k<need;k++)add({t:'panel',m:mk,wall:w,pos:0,w:PM[mk].w,h:ph(mk),y0:0,d:PM[mk].d,role:'fill'})})});
+  ['L','R','F','B'].forEach(w=>apply(w,plan[w],1));
+  A1=after();T1=rtOf(V,A1);
+  for(let k=notes.length-1;k>=0;k--)if(/kain kotak 10 cm|thick fabric panels were added/.test(notes[k]))notes.splice(k,1);
+  if(subW.size)notes.push(L(`Model ${PM[mk].id.toLowerCase()} tidak muat di ${[...subW].map(w=>wallName(w).toLowerCase()).join(', ')} (terpotong jendela/pintu/perabot). Titik penting di sana (titik pantul / headboard) tetap ditangani panel kain kotak, satu garis dan warna sama.`,`The chosen model does not fit on the ${[...subW].map(w=>wallName(w).toLowerCase()).join(', ')}; the reflection points there use fabric panels in the same line and colours.`));
+  // tambah pasangan simetris bila target belum tercapai
+  const setN=(w,sl)=>{while(onW(w).length<sl.length)add({t:'panel',m:mk,wall:w,pos:0,w:PM[mk].w,h:ph(mk),y0:0,d:PM[mk].d,role:'fill'});apply(w,sl)};
+  let guard=0;const grow=()=>{
+  guard=0;while(mid(T1)>goal&&guard++<12){let grew=false;for(const [a,b] of [['L','R'],['F','B']]){if(mid(T1)<=goal)break;const ca=onW(a).length,cb=onW(b).length;
+    if(both(a,b)){const n=Math.max(ca,cb)+1;const [pa,pb]=pairPlan(a,b,n);if(pa.length+pb.length>ca+cb&&pa.length===pb.length){setN(a,pa);setN(b,pb);grew=true}}
+    else{const w=arrange(a,1).length?a:arrange(b,1).length?b:null;if(w){const sl=arrange(w,onW(w).length+1);if(sl.length>onW(w).length){setN(w,sl);grew=true}}}
+    if(grew){A1=after();T1=rtOf(V,A1)}}
+   if(!grew){// pasangan penuh: tambah di dinding yang masih lega (tetap satu kelompok rapi di tengah), lalu cloud plafon
+    for(const w of ['R','L','B','F'].sort((x,y)=>len[y]-len[x])){if(mid(T1)<=goal)break;const sl=arrange(w,onW(w).length+1);if(sl.length>onW(w).length){setN(w,sl);grew=true;A1=after();T1=rtOf(V,A1);break}}}
+   if(!grew&&ceilOK&&S.mC==='cloud'){for(let z=.9;z<=D-.9&&!grew;z+=1.35)for(let x=.9;x<=Wf-.9+1e-6;x+=1.35){if(addCeil(x,z)){grew=true;A1=after();T1=rtOf(V,A1);break}}}
+   if(!grew)break}
+  };grow();
+  // masih kurang: baris kedua tepat di atas baris pertama (grid rapi), berpasangan dulu L–R lalu D–B
+  if(mid(T1)>goal&&!tallM){for(const [a,b] of [['L','R'],['F','B']]){if(mid(T1)<=goal)break;
+    for(const w of [a,b]){const P=onW(w);if(!P.length)continue;const sh=Math.max(...P.map(i=>i.y0+i.h))-Math.min(...P.map(i=>i.y0))+.12;if(Math.max(...P.map(i=>i.y0+i.h))+sh>H-.15)continue;
+     P.forEach(it=>{const y2=it.y0+sh;if(freeInt(w,y2,it.h).some(([x,y])=>it.pos-it.w/2>=x-1e-6&&it.pos+it.w/2<=y+1e-6))add({t:'panel',m:mk,wall:w,pos:it.pos,w:it.w,h:it.h,y0:y2,d:it.d,role:'row2',gid:it.gid})})}
+    A1=after();T1=rtOf(V,A1)}}
+  // masih kurang: satu pita panel kain lebar (warna sama) di atas, rata satu garis dan berpasangan — seperti list dinding
+  if(mid(T1)>goal&&mk!=='lebar'){const bh=ph('lebar');const yb=['L','R','F','B'].map(w=>{const P=items.filter(i=>(i.t==='panel'||i.t==='diff')&&i.wall===w);return P.length?Math.max(...P.map(i=>i.y0+i.h)):1.6});const oh=ops.map(o=>o.sill+o.h).filter(t=>t+.15+bh<=H-.12);const y0b=Math.max(1.9,...yb,...oh)+.15;
+   if(y0b+bh<=H-.12){for(const [a,b] of [['L','R'],['F','B']]){if(mid(T1)<=goal)break;let best=null;for(let n=Math.max(1,Math.floor(len[a]/1.6));n>=1;n--){const pa=arrange(a,n,{m:'lebar',y0:y0b,all:1}),pb=arrange(b,n,{m:'lebar',y0:y0b,all:1});if(pa.length===pb.length&&pa.length){best=[pa,pb];break}}
+     if(best)best.forEach((sl,k)=>sl.forEach(q=>add({t:'panel',m:'lebar',wall:k?b:a,pos:q.pos,w:q.w,h:q.h,y0:q.y0,d:PM.lebar.d,role:'band'})));A1=after();T1=rtOf(V,A1)}}}
+  if(mid(T1)>goal)grow();
+  // terlalu kering: kurangi sepasang
+  for(const pr of [['F','B'],['L','R']]){if(mid(T1)>=TT[1])break;const r2=items.filter(i=>i.role==='row2'&&pr.includes(i.wall));if(r2.length){r2.forEach(i=>items.splice(items.indexOf(i),1));A1=after();T1=rtOf(V,A1)}}
+  guard=0;while(mid(T1)<TT[1]&&guard++<8){let cut=false;for(const [a,b] of [['F','B'],['L','R']]){const ca=onW(a).length,cb=onW(b).length;if(ca+cb<=2)continue;
+    const [pa,pb]=both(a,b)?pairPlan(a,b,Math.max(ca,cb)-1):[arrange(a,Math.max(0,ca-1)),arrange(b,Math.max(0,cb-1))];apply(a,pa);apply(b,pb);A1=after();T1=rtOf(V,A1);cut=true;break}if(!cut)break}
+ }
  if(pkg!=='hemat'&&mid(T1)>TT[2]*1.02)notes.push(L('Dinding yang tersedia tidak cukup untuk mencapai target dengan model ini. Pilih model yang lebih tebal (panel kain kotak 10 cm) atau tambah cloud plafon.','Not enough free wall to reach the target with this model. Use a thicker model or add ceiling clouds.'));
  if(mid(T1)<TT[1]*.85)notes.push(L('Ruang kecil ini sudah cukup "kering". Kalau terasa pengap, kurangi panel atau ganti sebagian dengan difuser.','This small room is already dry; if stuffy, remove a few panels or swap for diffusers.'));
  const md=[...modes(D,'P'),...modes(Wf,'L'),...modes(H,'T')].sort((a,b)=>a.f-b.f);
