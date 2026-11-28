@@ -76,6 +76,7 @@ th{font-size:11.5px;color:var(--mut);font-weight:600;text-transform:uppercase;le
 footer{text-align:center;color:var(--mut);font-size:12px;padding:10px 0 30px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;transition:.3s;pointer-events:none;z-index:10}.toast.on{opacity:1}
 .ugsteps{margin:4px 0 10px;padding-left:20px;font-size:13.5px;line-height:1.5}.ugsteps li{margin-bottom:4px}.ugrec{display:flex;align-items:center;gap:10px;margin-top:12px;padding:12px;border-radius:12px;background:var(--blue2);color:var(--navy);font-weight:600;font-size:14px}.ugdot{width:12px;height:12px;border-radius:50%;background:var(--red);flex:none;animation:ugp 1s infinite}@keyframes ugp{50%{opacity:.25}}.ugerr{margin-top:12px;padding:12px;border-radius:12px;background:var(--red2);color:#8a1f1f;font-size:13.5px}#ugCard .kpis{margin-top:12px}
+.skbox{border:1.5px dashed #b9c3e6;border-radius:12px;padding:12px;margin:4px 0 14px;background:#fafbff}.skhead{display:flex;flex-direction:column;gap:2px}.skrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;align-items:start}.skrow img{width:100%;border-radius:8px;border:1px solid var(--line);cursor:zoom-in}.skplan{width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:8px}.skmsg{font-size:13px;margin:8px 0 0;color:var(--ok)}.skmsg.bad{color:#9a5b00}.sksum{font-size:13px;line-height:1.6;margin-top:8px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .chip.seri{cursor:pointer;font:inherit;border:1px solid var(--line,#d9dde6);background:#fff}.chip.seri.on{background:var(--navy,#0B1F44);color:#fff;border-color:var(--navy,#0B1F44)}
 </style>
 </head>
@@ -274,6 +275,7 @@ function renderInput(){
  document.getElementById('inputCard').innerHTML=`
  <div class="num">01 · ${L('Data ruang','Room data')}</div><h2>${L('Hasil cek lokasi','Site check')}</h2>
  <p class="sub">${L('Ukuran dalam meter, dari permukaan dalam. Dinding DEPAN = sisi lebar yang dihadap (speaker / TV / meja / kaki tempat tidur). Tempat tidur menempel di dinding BELAKANG.','Metres, inside faces. FRONT wall = the width side people face (speakers / screen / desk / foot of the bed). The bed headboard sits on the REAR wall.')}</p>
+ <div id="skWrap">${skBox()}</div>
  <div class="field"><label>${L('Nama proyek / klien (opsional)','Project / client (optional)')}</label><input id="i_name" value="${S.name||''}" placeholder="${L('mis. Kamar Mr. John','e.g. Mr John bedroom')}"></div>
  <div class="grid3"><div class="field"><label>${L('Panjang (m)','Length (m)')}</label><input id="i_D" type="number" inputmode="decimal" step="0.1" value="${S.D}"></div>
   <div class="field"><label>${L('Lebar (m)','Width (m)')}</label><input id="i_W" type="number" inputmode="decimal" step="0.1" value="${S.W}"></div>
@@ -297,7 +299,7 @@ function renderInput(){
  <h3>${L('Model bass trap','Bass trap model')}</h3><div id="tBox">${trapCards()}</div>
  <h3>${L('Plafon','Ceiling')}</h3><div id="cBox">${ceilCards()}</div>
  <button class="btn" id="go" style="margin-top:14px">${L('Analisis ruang','Analyse room')}</button>`;
- bindInput();
+ bindInput();skBind();
 }
 function bindInput(){
  const ic=document.getElementById('inputCard');
@@ -889,6 +891,100 @@ function toast(m){const e=document.getElementById('toast');e.textContent=m;e.cla
 document.getElementById('mclose').onclick=()=>document.getElementById('modal').classList.remove('on');
 function setLang(l){lang=l;try{localStorage.setItem('pbcak_lang',l)}catch(e){}document.documentElement.lang=l;renderInput();if(RES)analyseAll()}
 document.getElementById('lid').onclick=()=>setLang('id');document.getElementById('len').onclick=()=>setLang('en');
+// ================= BACA GAMBAR DENAH (29 Nov 2026) =================
+// Foto / PDF sketsa denah tangan → dibaca AI (kunci Gemini yang sama dengan "foto nota" di PBC Sistem, diambil lewat login PBC Sistem) → isi ukuran, jendela & pintu.
+// Hasil baca = usulan; Bapak cek di gambar kecil sebelum dipakai.
+const SBU='https://kgepjieyvqgpjvqebrgb.supabase.co',SBK='sb_publishable_OQZdQV_QLozPk8aTDhvhkg_4IMOv7CE',SKS='pbc_auth_session_v1';
+const SK={img:null,res:null,front:'atas',st:'',msg:''};
+try{SK.img=localStorage.getItem('pbcak3_sketch')||null}catch(e){}
+const SIDES=['atas','kanan','bawah','kiri'],SNAME={atas:['Atas','Top'],bawah:['Bawah','Bottom'],kiri:['Kiri','Left'],kanan:['Kanan','Right']};
+function skBox(){
+ const r=SK.res,m=r&&skMap(r,SK.front);
+ let h=`<div class="skbox"><div class="skhead"><b>📄 ${L('Baca dari gambar denah','Read from a floor sketch')}</b><span class="note" style="margin:0">${L('Foto sketsa tangan atau file PDF: kotak ruangan + ukuran + tanda jendela & pintu.','Photo of a hand sketch or a PDF: room outline + dimensions + window & door marks.')}</span></div>
+ <input type="file" id="skFile" accept="image/*,application/pdf" style="display:none">
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn ghost sm" id="skPick">📷 ${SK.img?L('Ganti gambar','Change image'):L('Unggah foto / PDF','Upload photo / PDF')}</button>${SK.img&&!SK.res&&SK.st!=='busy'?`<button class="btn ghost sm" id="skAgain">${L('Baca ulang','Read again')}</button>`:''}${SK.img?`<button class="btn ghost sm" id="skDel">${L('Hapus','Remove')}</button>`:''}</div>`;
+ if(SK.img)h+=`<div class="skrow"><img src="${SK.img}" id="skImg" alt="${L('Sketsa denah','Floor sketch')}">${m?skPlan(m):''}</div>`;
+ if(SK.st==='busy')h+=`<p class="skmsg">⏳ ${L('Membaca gambar… (5–20 detik)','Reading the sketch… (5–20 s)')}</p>`;
+ else if(SK.msg)h+=`<p class="skmsg ${SK.st==='err'?'bad':''}">${SK.msg}</p>`;
+ if(m){h+=`<label style="margin-top:10px">${L('Sisi gambar yang jadi dinding DEPAN (yang dihadap: speaker / TV / meja / kaki kasur)','Which side of the sketch is the FRONT wall (speakers / screen / desk / foot of bed)')}</label>
+  <div class="chips">${SIDES.map(s=>`<button type="button" class="chip seri${SK.front===s?' on':''}" data-skf="${s}">${L(...SNAME[s])}</button>`).join('')}</div>
+  <div class="sksum">${L('Lebar','Width')} <b>${N(m.W,2)} m</b> · ${L('Panjang','Length')} <b>${N(m.D,2)} m</b> · ${L('Tinggi','Height')} <b>${m.H?N(m.H,2)+' m':L('tidak tertulis (tetap '+N(S.H,2)+' m)','not written (keeps '+N(S.H,2)+' m)')}</b><br>${m.ops.map(o=>`${o.t==='door'?L('Pintu','Door'):L('Jendela','Window')} ${L('dinding','wall')} ${WALLS()[o.wall].toLowerCase()} · ${L('lebar','width')} ${N(o.w,2)} m · ${L('jarak','offset')} ${N(o.pos,2)} m`).join('<br>')||L('Tidak ada jendela / pintu terbaca.','No windows / doors found.')}</div>
+  ${m.warn.length||r.catatan?`<p class="skmsg bad">⚠ ${[...m.warn,r.catatan].filter(Boolean).map(esc).join(' · ')}</p>`:''}
+  <p class="note">${L('Ini hasil baca mesin. Cocokkan dengan gambar di atas, lalu tetap bisa diubah di isian bawah.','Machine-read result. Check it against the sketch; you can still edit the fields below.')}</p>
+  <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="skUse">✓ ${L('Pakai data ini','Use this data')}</button><button class="btn ghost sm" id="skNo">${L('Batal','Cancel')}</button></div>`}
+ return h+`</div>`;
+}
+function skPlan(m){const s=100,P=60,W=m.W*s,D=m.D*s,o=m.ops.map(x=>{const a=(x.pos-x.w/2)*s,b=(x.pos+x.w/2)*s,c=x.t==='door'?'#c47a2c':'#2346c0';
+  return x.wall==='F'?`<line x1="${a}" y1="0" x2="${b}" y2="0" stroke="${c}" stroke-width="14"/>`:x.wall==='B'?`<line x1="${a}" y1="${D}" x2="${b}" y2="${D}" stroke="${c}" stroke-width="14"/>`:x.wall==='L'?`<line x1="0" y1="${a}" x2="0" y2="${b}" stroke="${c}" stroke-width="14"/>`:`<line x1="${W}" y1="${a}" x2="${W}" y2="${b}" stroke="${c}" stroke-width="14"/>`}).join('');
+ const fs=Math.max(W,D)*.07;
+ return `<svg viewBox="${-P} ${-P-fs} ${W+2*P} ${D+2*P+fs}" class="skplan"><rect width="${W}" height="${D}" fill="#f6f7fb" stroke="#14182b" stroke-width="6"/>${o}
+ <text x="${W/2}" y="${-fs*.6}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#0d2259">${L('DEPAN','FRONT')} · ${N(m.W,2)} m</text><text x="${-fs*.5}" y="${D/2}" text-anchor="middle" font-size="${fs}" fill="#5b6275" transform="rotate(-90 ${-fs*.5} ${D/2})">${N(m.D,2)} m</text>
+ <text x="${W/2}" y="${D/2}" text-anchor="middle" font-size="${fs*.8}" fill="#5b6275"><tspan fill="#2346c0">━ ${L('jendela','window')}</tspan>  <tspan fill="#c47a2c">━ ${L('pintu','door')}</tspan></text></svg>`}
+// putar hasil baca searah jarum jam sampai sisi pilihan ada di atas (= dinding depan)
+function skMap(r,front){
+ let sisi={...r.sisi},bk=(r.bukaan||[]).map(b=>({...b}));const turns={atas:0,kiri:1,bawah:2,kanan:3}[front]||0;
+ for(let t=0;t<turns;t++){const ln={...sisi};sisi={atas:ln.kiri,kanan:ln.atas,bawah:ln.kanan,kiri:ln.bawah};
+  bk=bk.map(b=>{const L0=ln[b.sisi]||0;const to={kiri:'atas',atas:'kanan',kanan:'bawah',bawah:'kiri'}[b.sisi];return {...b,sisi:to,jarak:(b.sisi==='kiri'||b.sisi==='kanan')?L0-b.jarak:b.jarak}})}
+ const v=x=>{x=+x;return isFinite(x)&&x>0?x:0},warn=[];
+ const W=v(sisi.atas)||v(sisi.bawah),D=v(sisi.kiri)||v(sisi.kanan);
+ if(v(sisi.atas)&&v(sisi.bawah)&&Math.abs(sisi.atas-sisi.bawah)>.05*W)warn.push(L(`sisi depan ${N(sisi.atas,2)} m ≠ belakang ${N(sisi.bawah,2)} m`,`front ${N(sisi.atas,2)} m ≠ rear ${N(sisi.bawah,2)} m`));
+ if(v(sisi.kiri)&&v(sisi.kanan)&&Math.abs(sisi.kiri-sisi.kanan)>.05*D)warn.push(L(`sisi kiri ${N(sisi.kiri,2)} m ≠ kanan ${N(sisi.kanan,2)} m`,`left ${N(sisi.kiri,2)} m ≠ right ${N(sisi.kanan,2)} m`));
+ if(!W||!D)warn.push(L('ukuran ruangan tidak lengkap terbaca','room size not fully read'));
+ const wallOf={atas:'F',bawah:'B',kiri:'L',kanan:'R'};
+ const ops=bk.filter(b=>wallOf[b.sisi]).map(b=>{const door=/pintu|door/i.test(b.jenis||'');const len=(b.sisi==='atas'||b.sisi==='bawah')?W:D;const w=clamp(v(b.lebar)||(door?.9:1),.3,Math.max(.3,len));
+  return {t:door?'door':'win',wall:wallOf[b.sisi],pos:+clamp(v(b.jarak)||len/2,w/2,Math.max(w/2,len-w/2)).toFixed(2),w:+w.toFixed(2),h:+(v(b.tinggi)||(door?2.1:1.2)).toFixed(2),sill:door?0:+(b.ambang!=null&&isFinite(+b.ambang)?+b.ambang:.9).toFixed(2)}});
+ return {W:+(W||S.W).toFixed(2),D:+(D||S.D).toFixed(2),H:v(r.tinggi)?+(+r.tinggi).toFixed(2):0,ops,warn};
+}
+async function skSession(){let s=null;try{s=JSON.parse(localStorage.getItem(SKS)||'null')}catch(e){}
+ if(!s||!s.access_token)return null;
+ if(s.expires_at&&s.expires_at*1000<Date.now()+60000){if(!s.refresh_token)return null;
+  const r=await fetch(SBU+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:s.refresh_token})});
+  if(!r.ok)return null;const j=await r.json();s={...s,access_token:j.access_token,refresh_token:j.refresh_token,expires_at:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600)};try{localStorage.setItem(SKS,JSON.stringify(s))}catch(e){}}
+ return s}
+let _skCfg=null;
+async function skCfg(){if(_skCfg)return _skCfg;const s=await skSession();if(!s)return {err:'login'};
+ const r=await fetch(SBU+'/rest/v1/kv_store?key=eq.pbc_cfg_ai&select=value',{headers:{apikey:SBK,Authorization:'Bearer '+s.access_token}});
+ if(!r.ok)return {err:'login'};const a=await r.json();let c=a&&a[0]&&a[0].value;try{if(typeof c==='string')c=JSON.parse(c)}catch(e){c=null}
+ if(!c||!c.gemini)return {err:'key'};return _skCfg={cfg:c}}
+const SKPROMPT='Gambar ini adalah sketsa DENAH SATU RUANGAN (tampak atas), biasanya digambar tangan di kertas/buku: sebuah kotak dengan ukuran tertulis, plus tanda jendela dan pintu. Bisa juga gambar kerja/PDF. Baca setiap angka dengan teliti. Arah mengikuti gambar apa adanya: "atas" = sisi kotak yang paling atas di gambar, "bawah" = paling bawah, "kiri"/"kanan" = sisi kiri/kanan di gambar.\n'
+ +'Balas HANYA JSON: {"satuan_asli":"m|cm|mm","sisi":{"atas":0,"bawah":0,"kiri":0,"kanan":0},"tinggi":null,"bukaan":[{"jenis":"jendela|pintu","sisi":"atas|bawah|kiri|kanan","lebar":0,"jarak":0,"tinggi":null,"ambang":null}],"catatan":""}\n'
+ +'Aturan: SEMUA ukuran dalam METER (ubah dari cm/mm; angka seperti 350 pada ruangan berarti cm). "sisi" = panjang bagian dalam sisi itu; bila hanya satu dari dua sisi berhadapan yang ditulis, pakai angka yang sama untuk sisi seberangnya. "tinggi" = tinggi ruang/plafon bila tertulis, selain itu null. '
+ +'Untuk tiap jendela/pintu: "jarak" = jarak dari UJUNG KIRI sisi itu (untuk sisi atas & bawah) atau dari UJUNG ATAS sisi itu (untuk sisi kiri & kanan) sampai ke TENGAH bukaan. Bila yang tertulis jarak ke tepi bukaan, tambahkan setengah lebarnya; bila jarak ditulis dari ujung yang lain, hitung dari panjang sisi. "tinggi" dan "ambang" (tinggi bawah jendela dari lantai) hanya bila tertulis, selain itu null. '
+ +'Pintu biasanya digambar dengan busur/garis ayunan atau celah di dinding; jendela dengan garis ganda/tipis/arsir di dinding, atau ditulis J / W / P / D. Bila lebar atau jarak bukaan tidak tertulis, perkirakan dari skala gambar dan sebutkan di "catatan". Jangan mengarang bukaan yang tidak ada. "catatan" singkat dalam bahasa Indonesia, kosongkan bila semua jelas.';
+async function skAsk(dataUrl){
+ const c=await skCfg();if(c.err)return c;const cfg=c.cfg,b64=String(dataUrl).split(',')[1];
+ const models=[...new Set([...(cfg.cepat||[]).map(d=>d.m),'gemini-3-flash-preview','gemini-3.5-flash-lite','gemini-flash-latest','gemini-flash-lite-latest'])];
+ for(const m of models){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),30000);
+  try{const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':cfg.gemini},
+    body:JSON.stringify({contents:[{parts:[{text:SKPROMPT},{inline_data:{mime_type:'image/jpeg',data:b64}}]}],generationConfig:{responseMimeType:'application/json',temperature:0}})});
+   clearTimeout(t);if(!res.ok)continue;const j=await res.json();const tx=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(p=>p.text||'').join('');
+   const o=JSON.parse(tx.replace(/^```json\s*|```\s*$/g,''));if(!o||!o.sisi)continue;o.bukaan=(o.bukaan||[]).filter(b=>b&&b.sisi);return {res:o}}catch(e){clearTimeout(t)}}
+ return {err:'read'}}
+function skImgToJpeg(src,max,q){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',q))};im.onerror=no;im.src=src})}
+function skPdfJs(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);return new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';ok(pdfjsLib)};s.onerror=no;document.head.appendChild(s)})}
+async function skFileToJpeg(f){
+ if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)){const lib=await skPdfJs();const doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;const pg=await doc.getPage(1);const v0=pg.getViewport({scale:1});const vp=pg.getViewport({scale:Math.min(3,2000/Math.max(v0.width,v0.height))});
+  const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;return c.toDataURL('image/jpeg',.85)}
+ const url=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});return skImgToJpeg(url,2000,.85)}
+let _skBig=null;
+async function skRun(big){SK.st='busy';SK.msg='';SK.res=null;skRender();const a=await skAsk(big);
+ if(a.res){SK.res=a.res;SK.st='ok';SK.front='atas';SK.msg=''}else{SK.st='err';SK.msg=a.err==='login'?L('Untuk membaca otomatis, masuk (login) dulu ke <a href="/" target="_blank">PBC Sistem</a> di HP ini, lalu ketuk "Baca ulang". Gambar tetap tersimpan sebagai acuan.','To read automatically, log in to PBC Sistem on this phone first. The image is kept as a reference.'):a.err==='key'?L('Kunci AI belum diatur di PBC Sistem (pengaturan "foto nota"). Gambar tetap tersimpan sebagai acuan.','AI key not set in PBC Sistem. The image is kept as a reference.'):L('Gambar belum terbaca. Coba foto lebih terang, tegak lurus, dan angka ditulis jelas — atau isi manual sambil melihat gambar.','Could not read the sketch. Try a brighter, straight photo with clear numbers, or fill in manually.')}
+ skRender()}
+function skRender(){const e=document.getElementById('skWrap');if(e){e.innerHTML=skBox();skBind()}}
+function skBind(){const g=id=>document.getElementById(id);
+ g('skPick').onclick=()=>g('skFile').click();
+ g('skFile').onchange=async ev=>{const f=ev.target.files&&ev.target.files[0];if(!f)return;SK.st='busy';SK.msg='';SK.res=null;skRender();
+  try{_skBig=await skFileToJpeg(f);SK.img=await skImgToJpeg(_skBig,900,.7);try{localStorage.setItem('pbcak3_sketch',SK.img)}catch(e){}}catch(e){SK.st='err';SK.msg=L('File tidak bisa dibuka. Pakai foto JPG/PNG atau PDF.','Could not open the file. Use a JPG/PNG photo or a PDF.');skRender();return}
+  skRun(_skBig)};
+ if(g('skAgain'))g('skAgain').onclick=()=>skRun(_skBig||SK.img);
+ if(g('skDel'))g('skDel').onclick=()=>{SK.img=null;SK.res=null;SK.msg='';SK.st='';_skBig=null;try{localStorage.removeItem('pbcak3_sketch')}catch(e){}skRender()};
+ if(g('skImg'))g('skImg').onclick=()=>{document.getElementById('mimg').src=SK.img;document.getElementById('mtxt').textContent=L('Sketsa denah','Floor sketch');document.getElementById('modal').classList.add('on')};
+ document.querySelectorAll('[data-skf]').forEach(b=>b.onclick=()=>{SK.front=b.dataset.skf;skRender()});
+ if(g('skNo'))g('skNo').onclick=()=>{SK.res=null;SK.st='';skRender()};
+ if(g('skUse'))g('skUse').onclick=()=>{const m=skMap(SK.res,SK.front);readInput();S.W=clamp(m.W,1.5,40);S.D=clamp(m.D,1.5,40);if(m.H)S.H=clamp(m.H,2,10);S.ops=m.ops;SK.res=null;SK.st='';
+  SK.msg='✓ '+L('Data dari gambar sudah dipakai. Cek isian di bawah, lalu ketuk "Analisis ruang".','Sketch data applied. Check the fields below, then tap "Analyse room".');try{localStorage.setItem('pbcak3',JSON.stringify(S))}catch(e){}renderInput();toast(L('Ukuran dari gambar dipakai','Sketch dimensions applied'))};
+}
+
 renderInput();analyseAll();
 // ================= UKUR GEMA (mikrofon HP) =================
 const UG={on:false,st:'idle',msg:'',last:null,log:[],label:'',stage:'sebelum'};
