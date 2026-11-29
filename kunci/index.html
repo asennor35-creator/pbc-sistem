@@ -1,0 +1,26 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Kirim Kunci Aman · PBC</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;background:#f4f6fa;color:#0f1d33}main{max-width:520px;margin:auto;padding:24px}
+h1{font-size:22px;color:#1b3a6b}p{line-height:1.5}textarea,input{width:100%;box-sizing:border-box;font-size:18px;padding:14px;border:2px solid #1b3a6b;border-radius:10px}
+button{width:100%;margin-top:14px;padding:16px;font-size:18px;font-weight:600;border:0;border-radius:10px;background:#1b3a6b;color:#fff}
+#hasil{display:none;margin-top:18px;background:#e7f6ec;border:2px solid #2e9e5b;border-radius:10px;padding:14px}#hasil textarea{height:110px;font-size:12px;border-color:#2e9e5b}
+.k{font-size:13px;color:#5a6780}</style></head><body><main>
+<h1>Kirim Kunci Website dengan Aman</h1>
+<p>1. Tempel kode 24 huruf dari WordPress (Kata Sandi Aplikasi) di kotak ini.</p>
+<input id="k" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="abcd efgh ijkl mnop qrst uvwx">
+<button id="b">2. Kunci &amp; Salin</button>
+<div id="hasil"><p><b>Sudah terkunci dan tersalin.</b><br>3. Kembali ke Claude, lalu <b>tempel</b> di chat dan kirim.</p><textarea id="o" readonly></textarea>
+<p class="k">Teks ini sudah diacak. Hanya sesi Claude yang membuat halaman ini yang bisa membukanya; orang lain yang melihatnya tidak bisa memakainya.</p></div>
+<p class="k">Kode Bapak dikunci di HP ini juga dan tidak dikirim ke mana pun oleh halaman ini.</p>
+</main><script>
+const PUB="MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAwr86D1rNM/tMcEFa9C5f+HdaAa+aaV53/BpZX9UC0TzmtaIBOvF1C/w27GMOPlilvQkNwyf5h2+x+c2uVEBsmt92SK6QvJgTdHfWBDCzEoBeCFgtnhYfttDIfu8xkd+xtMzGrSy9lQ6hTPfUFcl8AOoFsN9SHQJWMzr6BGTPcjiw+TU/ATNlM6e48HEayU6XXST3ZjFHK4cK20cyxWT4wsEJUlXxrFKy4Xnmwh7IiU7irAbQhMBuT+7kx0Mo+3aqTDUGfYllMkFz+QCMPYG6wX3Mffuik64G98YuTnirlpNQHs59to66UnCwhzRouL/Sys0ApJIdV3M43Pn6AMif3/TDDZmww8XdZ6Sr/imUk9bki875PQEpbqd/oQInFNNkcuAgDFWWqeRu9jjlsgXPTC/jEoih3hr+EdSgCi4VzlhE0zhMrxcDI4VRbDMgFEAa/lKxSV4S80xZOYovn6xd3g5mDHwpfuaqQ/OZfMx39q/SRFXd5+qwLwriGzRQEIN9AgMBAAE=";
+document.getElementById('b').onclick=async()=>{
+ const v=document.getElementById('k').value.trim(); if(v.replace(/\s/g,'').length<16){alert('Kodenya belum lengkap. Tempel kode 24 huruf dari WordPress.');return;}
+ const der=Uint8Array.from(atob(PUB),c=>c.charCodeAt(0));
+ const key=await crypto.subtle.importKey('spki',der,{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
+ const ct=new Uint8Array(await crypto.subtle.encrypt({name:'RSA-OAEP'},key,new TextEncoder().encode(JSON.stringify({wp:v}))));
+ const out='PBCK1:'+btoa(String.fromCharCode(...ct));
+ const o=document.getElementById('o'); o.value=out; document.getElementById('hasil').style.display='block'; document.getElementById('k').value='';
+ try{await navigator.clipboard.writeText(out);}catch(e){o.select();document.execCommand('copy');}
+};
+</script></body></html>
