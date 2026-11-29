@@ -124,21 +124,12 @@ const PM={
  kotak:{id:'Panel kain kotak',en:'Fabric panel',w:.6,h:1.2,d:.12,af:1,a:A10,y:'ear',sect:'fab10',rec:['mixing','band','theater','rekaman']},
  lebar:{id:'Panel kain lebar',en:'Wide fabric panel',w:1.2,h:.6,d:.07,af:1,a:A5,y:'ear',sect:'fab5',rec:['rapat','kafe','kamar']},
  hex:{id:'Heksagon sarang lebah',en:'Honeycomb hexagons',w:.9,h:.8,d:.05,af:.68,a:A5,y:'ear',sect:'fab5',rec:['podcast','konten','kamar','kafe']},
- bulat:{id:'Panel bulat',en:'Round panels',w:.9,h:.9,d:.05,af:.78,a:A5,y:'ear',sect:'fab5',rec:['kafe','rapat','konten']},
  slat:{id:'Kisi kayu (slat)',en:'Timber slat panel',w:.6,h:'full',d:.12,af:1,a:ASLAT,y:'full',sect:'wood',rec:['rekaman','rapat','theater','kamar','konten']},
- wave:{id:'Gelombang PBC',en:'PBC wave panel',w:.6,h:'full',d:.2,af:1.05,a:ARIB,y:'full',sect:'wave',rec:['rekaman','band','kafe']},
  arch:{id:'Lengkung arch',en:'Arch panel',w:.9,h:1.8,d:.05,af:.92,a:A5,y:'low',sect:'fab5',rec:['kamar','konten','kafe']},
  diag:{id:'Garis miring',en:'Diagonal strips',w:1.0,h:1.5,d:.05,af:.6,a:A5,y:'ear',sect:'fab5',rec:['konten','kafe','rapat']},
- ribbed:{id:'Kain beralur (channel)',en:'Channel-tufted fabric',w:.6,h:'full',d:.07,af:1,a:ARIB,y:'full',sect:'fab5',rec:['theater','kamar','mixing']},
- fluted:{id:'Fluted setengah tabung',en:'Fluted half-round',w:.6,h:'full',d:.08,af:1.1,a:ARIB,y:'full',sect:'fab5',rec:['theater','kamar','kafe']},
- perf:{id:'Kayu berlubang',en:'Perforated timber',w:.6,h:'full',d:.1,af:1,a:APERF,y:'full',sect:'perf',rec:['rapat','rekaman','theater']},
  tri:{id:'Mozaik segitiga',en:'Triangle mosaic',w:1.0,h:.6,d:.05,af:.6,a:A5,y:'ear',sect:'fab5',rec:['konten','podcast','kafe']},
  tiles:{id:'Mozaik kotak 3D',en:'3D tile mosaic',w:.9,h:.9,d:.07,af:1,a:A5,y:'ear',sect:'fab5',rec:['podcast','konten','band']},
  pyramid:{id:'Piramida 3D',en:'3D pyramid panel',w:.6,h:.6,d:.1,af:1.2,a:APYR,y:'ear',sect:'fab5',rec:['podcast','band']},
- strips:{id:'Garis horizontal (felt)',en:'Horizontal felt strips',w:1.2,h:.9,d:.04,af:.7,a:ASTR,y:'ear',sect:'fab5',rec:['rapat','kamar','kafe']},
- art:{id:'Kain bergambar',en:'Printed art panel',w:1.2,h:.8,d:.05,af:1,a:A5,y:'ear',sect:'fab5',rec:['kafe','rapat','kamar']},
- batu:{id:'Batu organik',en:'Organic pebbles',w:1.0,h:.7,d:.05,af:.62,a:A5,y:'ear',sect:'fab5',rec:['kafe','kamar','konten']},
- skyline:{id:'Skyline difuser',en:'Skyline diffuser',w:.6,h:.6,d:.15,af:1,a:ADIF,y:'ear',sect:'diff',diff:1,rec:['mixing','rekaman','theater']},
  head:{id:'Headboard empuk',en:'Upholstered headboard',w:2.0,h:1.1,d:.08,af:1,a:A5,y:'bed',sect:'fab5',only:'kamar',rec:['kamar']}
 };
 const TM={
@@ -149,7 +140,6 @@ const TM={
  tube:{id:'Tabung bulat',en:'Tube trap',a:[.6,.9,1,1,.95,.9],leg:.5},
  slatc:{id:'Sudut kisi kayu',en:'Slatted corner',a:[.9,.95,.9,.75,.55,.45],leg:.6},
  soffit:{id:'Soffit memanjang',en:'Full-length soffit',a:[.95,1,1,1,1,.95],leg:.45},
- membran:{id:'Kotak membran',en:'Membrane box',a:[.9,.6,.3,.2,.15,.12],leg:.5},
  gobo:{id:'Panel berdiri',en:'Free-standing panel',a:[.7,1,1,1,1,.95],leg:.55},
  curvslat:{id:'Lengkung kisi kayu',en:'Curved slat corner',a:[.75,.95,.9,.75,.55,.45],leg:.6}
 };
@@ -393,7 +383,7 @@ function analyse(pkg){
   ['L','R'].forEach(w=>{const r=spk.map(s=>{const wx=w==='L'?0:Wf,dS=Math.abs(wx-s.x),dL=Math.abs(wx-lis.x);return s.z+(lis.z-s.z)*dS/(dS+dL)}).sort((a,b)=>a-b);
    RP.push(...r.map(z=>({wall:w,z})));const cov=z=>items.some(i=>i.t==='panel'&&i.wall===w&&Math.abs(i.pos-z)<=i.w/2+.02&&i.y0<=1.25&&i.y0+i.h>=1.15);if(r[1]-r[0]<gw*.75)place(w,(r[0]+r[1])/2,earT,'refl');r.forEach(p=>{if(!cov(p))place(w,p,earT,'refl')});r.forEach(p=>{if(!cov(p))place(w,p,earT,'refl','kotak')})});
   spk.forEach(s=>place('F',s.x,earT,'front','kotak'));
-  if(D-lis.z>=2.4&&Wf>=2.4&&S.use!=='band'){[-.31,.31].forEach(o=>place('B',Wf/2+o,earT,'rear','skyline'))}
+  if(D-lis.z>=2.4&&Wf>=2.4&&S.use!=='band'){[-.31,.31].forEach(o=>place('B',Wf/2+o,earT,'rear','kotak'))}
   if(pkg!=='hemat')[Wf/2-.95,Wf/2+.95,Wf/2].forEach(p=>place('B',p,earT,'rear','kotak'));
  }else if(kind==='talk'){const tz=D*.45;place('L',tz,earS,'refl');place('R',tz,earS,'refl');place('F',Wf/2,earS,'behind');place('B',Wf/2,earS,'behind')}
  else if(kind==='cam'){const pz=D*.62;place('B',Wf/2,earS,'bg');place('F',Wf/2,earS,'face');place('L',pz,earS,'refl');place('R',pz,earS,'refl')}
