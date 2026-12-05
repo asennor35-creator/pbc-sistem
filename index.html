@@ -11198,8 +11198,16 @@ function restoreMissingPages(){
   ensurePageExists('page-dokumen', function(){ return ''
     + '<div class="sec-head"><div class="sec-title">Manajemen <span>Dokumen Proyek</span></div>'
     + '<div class="sec-sub">Semua file proyek tersimpan per kategori — kontrak, gambar kerja, foto, invoice, dan lainnya.</div></div>'
-    + '<div class="toolbar" style="flex-wrap:wrap"><button class="btn btn-blue" onclick="openUploadDokumenModal()">+ Upload Dokumen</button>'
-    + '<div id="dokKategoriFilter" style="display:flex;gap:6px;flex-wrap:wrap;margin-left:8px"></div></div>'
+    + '<div class="toolbar" style="flex-wrap:wrap"><button class="btn btn-blue" onclick="openUploadDokumenModal()">+ Upload Dokumen</button></div>'
+    + '<div class="panel dok-cari" style="margin:10px 0;padding:10px;display:flex;flex-direction:column;gap:8px">'
+    +   '<div style="display:flex;gap:6px"><input id="dokCari" class="form-input" type="search" placeholder="🔍 Cari nama dokumen…" style="flex:1;font-size:14px;padding:10px 12px" oninput="dokCariKetik()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();dokTerapkan();}">'
+    +   '<button class="btn btn-gold" style="white-space:nowrap" onclick="dokTerapkan()">🔍 Cari</button></div>'
+    +   '<div style="display:flex;gap:6px"><label style="flex:1;font-size:11px;color:var(--muted2)">Dari tanggal<input id="dokDari" class="form-input" type="date" style="font-size:13px;padding:8px" onchange="dokTerapkan()"></label>'
+    +   '<label style="flex:1;font-size:11px;color:var(--muted2)">Sampai<input id="dokSampai" class="form-input" type="date" style="font-size:13px;padding:8px" onchange="dokTerapkan()"></label></div>'
+    +   '<div style="display:flex;gap:6px"><select id="dokKategoriFilter" class="form-select" style="font-size:13px;padding:8px" onchange="setDokFilter(this.value)"></select>'
+    +   '<select id="dokUrut" class="form-select" style="font-size:13px;padding:8px" onchange="dokTerapkan()"><option value="baru">Terbaru dulu</option><option value="lama">Terlama dulu</option><option value="nama">Nama A–Z</option></select></div>'
+    +   '<div id="dokInfoCari" style="font-size:12px;color:var(--muted2)"></div>'
+    + '</div>'
     + '<div id="dokumenGrid"><div class="empty"><div class="empty-icon">📁</div>Belum ada dokumen diunggah</div></div>';
   });
 
@@ -11531,12 +11539,53 @@ const DOK_TERBATAS = ['kontrak','addendum','invoice','dokumen_owner'];
 function dokBoleh(kat){ return PBC_UANG_TERBUKA() || DOK_TERBATAS.indexOf(kat) === -1; }
 function openDokumenPage(e){ switchToPage('page-dokumen', e, renderDokumen); }
 function setDokFilter(key){ dokFilterAktif = key; renderDokumen(); }
+let _dokCariTimer = null;
+function dokCariKetik(){ clearTimeout(_dokCariTimer); _dokCariTimer = setTimeout(renderDokumen, 250); }
+function dokTerapkan(){ clearTimeout(_dokCariTimer); renderDokumen(); }
+function dokHapusFilter(){
+  ['dokCari','dokDari','dokSampai'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
+  var u=document.getElementById('dokUrut'); if(u) u.value='baru';
+  dokFilterAktif='semua'; renderDokumen();
+}
+function _dokNormal(t){ return String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[_\-.]+/g,' ').replace(/\s+/g,' ').trim(); }
+function _dokTglMs(v, akhir){ if(!v) return null; var p=v.split('-'); var d=new Date(+p[0], +p[1]-1, +p[2], akhir?23:0, akhir?59:0, akhir?59:0, akhir?999:0); return d.getTime(); }
 function renderDokumen(){
-  document.getElementById('dokKategoriFilter').innerHTML = '<button class="btn btn-sm '+(dokFilterAktif==='semua'?'btn-blue':'btn-gold')+'" onclick="setDokFilter(\'semua\')">Semua</button>'
-    + DOK_KATEGORI.filter(function(k){ return dokBoleh(k.key); }).map(function(k){ return '<button class="btn btn-sm '+(dokFilterAktif===k.key?'btn-blue':'btn-gold')+'" onclick="setDokFilter(\''+k.key+'\')">'+k.label+'</button>'; }).join('');
-  const list = state.dokumen.filter(function(d){ return idDokAman(d.id) && dokBoleh(d.kategori) && (dokFilterAktif==='semua' || d.kategori===dokFilterAktif); }).sort(function(a,b){ return b.uploadedAt-a.uploadedAt; });
+  var sel = document.getElementById('dokKategoriFilter');
+  if(sel && document.activeElement !== sel){
+    sel.innerHTML = '<option value="semua">Semua kategori</option>'
+      + DOK_KATEGORI.filter(function(k){ return dokBoleh(k.key); }).map(function(k){ return '<option value="'+k.key+'">'+k.label+'</option>'; }).join('');
+    sel.value = dokFilterAktif;
+    if(sel.value !== dokFilterAktif){ dokFilterAktif = 'semua'; sel.value = 'semua'; }
+  }
+  var cariEl=document.getElementById('dokCari'), dariEl=document.getElementById('dokDari'), sampaiEl=document.getElementById('dokSampai'), urutEl=document.getElementById('dokUrut');
+  var kata = _dokNormal(cariEl ? cariEl.value : '').split(' ').filter(Boolean);
+  var dari = _dokTglMs(dariEl ? dariEl.value : '', false), sampai = _dokTglMs(sampaiEl ? sampaiEl.value : '', true);
+  if(dari!=null && sampai!=null && dari > sampai){ var t=dari; dari=_dokTglMs(sampaiEl.value,false); sampai=_dokTglMs(dariEl.value,true); }
+  var urut = urutEl ? urutEl.value : 'baru';
+  var semuaBoleh = (state.dokumen||[]).filter(function(d){ return idDokAman(d.id) && dokBoleh(d.kategori); });
+  var list = semuaBoleh.filter(function(d){
+    if(dokFilterAktif!=='semua' && d.kategori!==dokFilterAktif) return false;
+    var tgl = +d.uploadedAt || 0;
+    if(dari!=null && tgl < dari) return false;
+    if(sampai!=null && tgl > sampai) return false;
+    if(kata.length){
+      var lbl = (DOK_KATEGORI.find(function(k){return k.key===d.kategori;})||{label:d.kategori||''}).label;
+      var teks = _dokNormal((d.namaFile||'')+' '+lbl+' '+new Date(tgl).toLocaleDateString('id'));
+      for(var i=0;i<kata.length;i++){ if(teks.indexOf(kata[i])===-1) return false; }
+    }
+    return true;
+  });
+  list.sort(function(a,b){
+    if(urut==='lama') return (a.uploadedAt||0)-(b.uploadedAt||0);
+    if(urut==='nama') return String(a.namaFile||'').localeCompare(String(b.namaFile||''),'id',{numeric:true,sensitivity:'base'});
+    return (b.uploadedAt||0)-(a.uploadedAt||0);
+  });
+  var adaFilter = kata.length || dari!=null || sampai!=null || dokFilterAktif!=='semua';
+  var info = document.getElementById('dokInfoCari');
+  if(info) info.innerHTML = semuaBoleh.length ? ((adaFilter ? 'Ditemukan <b>'+list.length+'</b> dari '+semuaBoleh.length+' dokumen' : semuaBoleh.length+' dokumen')
+    + (adaFilter ? ' · <a href="#" onclick="dokHapusFilter();return false" style="color:inherit;text-decoration:underline">Hapus filter</a>' : '')) : '';
   const grid = document.getElementById('dokumenGrid');
-  if(!list.length){ grid.innerHTML = '<div class="empty"><div class="empty-icon">📁</div>Belum ada dokumen'+(dokFilterAktif!=='semua'?' di kategori ini':'')+'</div>'; return; }
+  if(!list.length){ grid.innerHTML = '<div class="empty"><div class="empty-icon">📁</div>'+(semuaBoleh.length ? 'Tidak ada dokumen yang cocok dengan pencarian/filter' : 'Belum ada dokumen')+'</div>'; return; }
   grid.innerHTML = '<div class="foto-grid" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr))">'
     + list.map(function(d){
       const isImg = String(d.fileType||'').indexOf('image')>-1;
