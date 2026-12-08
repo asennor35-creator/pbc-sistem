@@ -1746,6 +1746,7 @@ input.tbl-input:focus{border-bottom-color:var(--gold);background:rgba(212,168,50
   <button class="nav-tab" data-tabkey="termin" onclick="gotoPage('termin')">💰 Termin Pembayaran</button>
   <button class="nav-tab" data-tabkey="rekap" onclick="openRekapPage(event)">🗂️ Rekapitulasi</button>
   <button class="nav-tab" data-tabkey="keuangan" onclick="openKeuanganPage(event)">📊 Keuangan</button>
+  <button class="nav-tab" data-tabkey="alokasi" onclick="openAlokasiPage(event)">💎 Alokasi Modal</button>
   <button class="nav-tab" data-tabkey="dokumen" onclick="openDokumenPage(event)">📁 Dokumen</button>
   <button class="nav-tab" data-tabkey="purchasing" onclick="openPurchasingPage(event)">🛒 Purchasing</button>
   <button class="nav-tab" data-tabkey="tenagakerja" onclick="openTenagaKerjaPage(event)">👷 Tenaga Kerja</button>
@@ -11831,7 +11832,7 @@ function hapusMaterial(id){ state.materials = state.materials.filter(function(m)
 /* ===== MODUL HAK AKSES & OWNER PORTAL ===== */
 let currentRole = 'direktur';
 const ROLE_TABS = {
-  direktur: ['dashboard','semuaproyek','boq','schedule','progress','opname','termin','rekap','keuangan','dokumen','purchasing','tenagakerja','vo','qc','mrp','gudang','owner-portal','akustik','pengunjungdemo'],
+  direktur: ['dashboard','semuaproyek','boq','schedule','progress','opname','termin','rekap','keuangan','alokasi','dokumen','purchasing','tenagakerja','vo','qc','mrp','gudang','owner-portal','akustik','pengunjungdemo'],
   internal: ['dashboard','semuaproyek','boq','schedule','progress','opname','termin','rekap','dokumen','tenagakerja','vo','qc','owner-portal','akustik'],
   lapangan: ['dashboard','progress','opname','tenagakerja','qc','gudang','akustik'],
   owner: ['owner-portal']
@@ -17008,6 +17009,379 @@ function pahExportPdf(){
     notif('PDF Analisa Harga berhasil dibuat');
   }catch(e){ console.error(e); notif('Gagal membuat PDF: '+e.message,'var(--red)'); }
 }
+
+</script>
+<style>
+#page-alokasi .am-tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;-webkit-overflow-scrolling:touch}
+#page-alokasi .am-tab{flex:0 0 auto;border:1px solid #DDE3EE;background:#fff;color:#0E2A5A;border-radius:20px;padding:8px 14px;font:600 12.5px Arial,sans-serif;cursor:pointer;white-space:nowrap}
+#page-alokasi .am-tab.on{background:#0E2A5A;color:#fff;border-color:#0E2A5A}
+#page-alokasi .am-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0}
+#page-alokasi .am-k{background:#fff;border:1px solid #DDE3EE;border-radius:12px;padding:12px 14px}
+#page-alokasi .am-kl{font:700 10.5px Arial,sans-serif;letter-spacing:.4px;color:#4A5468;text-transform:uppercase}
+#page-alokasi .am-kv{font:800 19px Arial,sans-serif;margin-top:4px;overflow-wrap:anywhere}
+#page-alokasi .am-ks{font:12px Arial,sans-serif;color:#4A5468;margin-top:4px;line-height:1.35}
+#page-alokasi .am-mode{display:flex;flex-direction:column;gap:4px;border-radius:12px;padding:14px 16px;margin:4px 0 10px;font:14px Arial,sans-serif}
+#page-alokasi .am-mode b{font-size:17px;letter-spacing:.5px}
+#page-alokasi .am-mode.gas{background:#e7f6f0;border:1px solid #9fd8c3;color:#0f5e48}
+#page-alokasi .am-mode.tahan{background:#fff6e5;border:1px solid #f0cf8a;color:#7a5208}
+#page-alokasi .am-warn{background:#fdecea;border:1px solid #f3b4ab;color:#8e2a1e;border-radius:10px;padding:10px 14px;margin-bottom:10px;font:600 13px Arial,sans-serif;cursor:pointer}
+#page-alokasi .am-note{font:13px/1.45 Arial,sans-serif;color:#4A5468;background:#F2F5FA;border-radius:10px;padding:10px 12px;margin:8px 0 10px}
+#page-alokasi .am-hint{font:11.5px/1.35 Arial,sans-serif;color:#6a7385;margin-top:3px}
+#page-alokasi .am-bad{font:600 12px Arial,sans-serif;color:#c0392b;margin-top:4px}
+#page-alokasi .am-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#page-alokasi .am-tbl{width:100%;font-size:12.5px;border-collapse:collapse}
+#page-alokasi .am-tbl th{background:#0E2A5A;color:#fff;padding:8px;text-align:center;white-space:nowrap;font-size:11.5px}
+#page-alokasi .am-tbl td{padding:8px;border-bottom:1px solid #E3E8F1;color:#14171E;vertical-align:top}
+#page-alokasi .am-tbl td.r{text-align:right;white-space:nowrap}
+#page-alokasi .am-tbl td.c{text-align:center;white-space:nowrap}
+#page-alokasi .am-sel{font-size:12px;padding:6px;min-width:150px}
+#page-alokasi .am-ok,#page-alokasi .am-ch span.am-ok{background:#178C6E;color:#fff!important;border-radius:6px;padding:2px 8px;font:700 11px Arial,sans-serif}
+#page-alokasi .am-no,#page-alokasi .am-ch span.am-no{background:#c0392b;color:#fff!important;border-radius:6px;padding:2px 8px;font:700 11px Arial,sans-serif}
+#page-alokasi .am-card{background:#fff;border:1px solid #DDE3EE;border-radius:12px;padding:12px 14px;margin-bottom:10px}
+#page-alokasi .am-card.telat{border-color:#e74c3c;box-shadow:0 0 0 2px rgba(231,76,60,.15)}
+#page-alokasi .am-ch{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font:14px Arial,sans-serif;color:#0E2A5A}
+#page-alokasi .am-ch span{font-size:12px;color:#4A5468}
+#page-alokasi .am-cl{font:13px/1.4 Arial,sans-serif;color:#1A1D24;margin-top:6px}
+#page-alokasi .am-cl span{display:inline-block;min-width:70px;font-weight:700;color:#4A5468}
+#page-alokasi .am-act{margin-top:8px}
+#page-alokasi .am-chk{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid #DDE3EE;border-radius:10px;padding:10px 12px;margin-bottom:8px;font:13.5px Arial,sans-serif;color:#1A1D24}
+#page-alokasi .am-chk>span{flex:0 0 26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff}
+#page-alokasi .am-mini{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 12px;margin-top:8px}#page-alokasi .am-mini span{display:block;font:11px Arial,sans-serif;color:#6a7385}#page-alokasi .am-mini b{font:700 14px Arial,sans-serif;color:#0E2A5A}
+#page-alokasi .am-chk>span.y{background:#178C6E}#page-alokasi .am-chk>span.n{background:#E08A00}
+</style>
+<script>
+/* ===== MODUL ALOKASI MODAL — prinsip "The Outsiders" (W. Thorndike) =====
+   Khusus Direktur. Angka kas/piutang/proyek diambil dari sumber yang sama dengan
+   "Laporan Keuangan PBC — semua proyek" (pbcLapKeuData). Data modul ini (aturan, usulan,
+   keputusan, utang, biaya tetap, lini usaha, riwayat nilai usaha) disimpan di kunci 'pbc_alokasi'. */
+var AM = null, AM_TAB = 'ringkas', AM_D = null;
+var AM_LINI = ['Akustik & Kedap Suara','Lantai Rubber & Epoxy','Renovasi & Bangun','Interior & Furniture','Lainnya'];
+var AM_JENIS = ['Iklan & Marketing','Alat & Mesin','Stok Material/Produk','Tenaga Kerja','Kemitraan / Usaha Baru','Pelunasan Utang','Dana Cadangan','Lainnya'];
+function amBaru(){
+  return { v:1,
+    aturan:{ hurdle:30, paybackMaks:6, marginMin:20, batasGas:5000000, cadanganBulan:3, batasCicilanPct:30,
+             batasMin:500000, wewenang:{ internal:1000000, lapangan:300000 }, pajakBebas:500000000, pajakTarif:0.5 },
+    kasManual:{ saldo:null, tgl:null }, lini:{}, biayaTetap:[], utang:[], usulan:[], keputusan:[], riwayat:{} };
+}
+async function amMuat(){
+  if(AM) return AM;
+  var o = null;
+  try{ var r = await window.storage.get('pbc_alokasi', false); if(r && r.value) o = JSON.parse(r.value); }catch(e){}
+  if(!o){ try{ o = JSON.parse(localStorage.getItem('pbc_alokasi')||'null'); }catch(e){} }
+  var b = amBaru(); AM = Object.assign(b, o||{}); AM.aturan = Object.assign(b.aturan, (o&&o.aturan)||{});
+  AM.aturan.wewenang = Object.assign({ internal:1000000, lapangan:300000 }, AM.aturan.wewenang||{});
+  return AM;
+}
+function amSimpan(){
+  try{ localStorage.setItem('pbc_alokasi', JSON.stringify(AM)); }catch(e){}
+  clearTimeout(window._amT); window._amT = setTimeout(function(){ try{ if(!window.PBC_DEMO) window.storage.set('pbc_alokasi', JSON.stringify(AM), false); }catch(e){} }, 800);
+}
+function amId(){ return 'am'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function amRp(n){ if(!PBC_UANG_TERBUKA()) return 'Rp ••••'; n = Math.round(+n||0); return (n<0?'−':'')+'Rp '+Math.abs(n).toLocaleString('id-ID'); }
+function amTgl(d){ if(!d) return '—'; var x = new Date(d); return isNaN(x) ? d : x.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}); }
+function amHari(){ return new Date().toISOString().slice(0,10); }
+function amTambahHari(d,n){ var x = new Date(d); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10); }
+function amNum(v){ v = String(v==null?'':v).trim().replace(/[^0-9,.-]/g,''); if(/^-?\d+\.\d{1,2}$/.test(v)) return +v; v = v.replace(/\./g,'').replace(',','.'); return v===''?null:+v; }
+
+/* ---------- Hitungan inti ---------- */
+async function amHitung(){
+  var K = await pbcLapKeuData(), A = AM.aturan;
+  var tahun = String(new Date().getFullYear());
+  var omzetThn = Object.keys(K.bln).filter(function(b){ return b.indexOf(tahun)===0; }).reduce(function(s,b){ return s+K.bln[b].m; },0);
+  var kasSistem = K.T.masuk - K.T.keluar;
+  var kas = (AM.kasManual && AM.kasManual.saldo!=null) ? +AM.kasManual.saldo : kasSistem;
+  var biayaTetap = AM.biayaTetap.reduce(function(s,b){ return s+(+b.perBulan||0); },0);
+  var utangPribadi = AM.utang.reduce(function(s,u){ return s+(+u.sisa||0); },0);
+  var cicilan = AM.utang.reduce(function(s,u){ return s+(+u.cicilan||0); },0);
+  var utang = utangPribadi + (K.hutangPo||0);
+  var bakar = biayaTetap + cicilan;
+  var bulanData = Object.keys(K.bln).filter(function(b){ return b!=='-'; }).sort().slice(-6);
+  var masukRata = bulanData.length ? bulanData.reduce(function(s,b){ return s+K.bln[b].m; },0)/bulanData.length : 0;
+  var napas = bakar>0 ? kas/bakar : null;
+  var cadangan = A.cadanganBulan*bakar;
+  var danaBebas = Math.max(0, kas-cadangan);
+  var rasioCicilan = masukRata>0 ? cicilan/masukRata*100 : (cicilan>0?999:0);
+  var nilaiUsaha = kas + K.T.piutang - utang;
+  /* lini usaha */
+  var lini = {}; AM_LINI.forEach(function(l){ lini[l] = { masuk:0, keluar:0, piutang:0, n:0 }; });
+  K.P.forEach(function(p){ var l = AM.lini[p.nama] || amTebakLini(p.nama); if(!lini[l]) lini[l] = { masuk:0, keluar:0, piutang:0, n:0 };
+    lini[l].masuk += p.masuk; lini[l].keluar += p.keluar; lini[l].piutang += p.piutang; lini[l].n++; });
+  Object.keys(lini).forEach(function(l){ var x = lini[l]; x.laba = x.masuk-x.keluar; x.margin = x.masuk>0 ? x.laba/x.masuk*100 : null; x.roi = x.keluar>0 ? x.laba/x.keluar*100 : null;
+    x.lemah = x.n>0 && x.masuk>0 && x.margin!=null && x.margin < A.marginMin; });
+  /* usulan + pelunasan utang sebagai pilihan investasi */
+  var pilihan = AM.usulan.filter(function(u){ return u.status==='usulan'; }).map(amNilaiUsulan);
+  AM.utang.forEach(function(u){ if(+u.bungaThn>0 && +u.sisa>0) pilihan.push({ id:'utang:'+u.id, nama:'Lunasi '+u.nama, jenis:'Pelunasan Utang', biaya:+u.sisa, tahunan:+u.bungaThn, payback:null, pasti:true, lolos:+u.bungaThn>=A.hurdle, risiko:'rendah', alasanGagal: +u.bungaThn>=A.hurdle?'':'Bunga '+u.bungaThn+'% < standar '+A.hurdle+'%' }); });
+  pilihan.sort(function(a,b){ return (b.lolos-a.lolos) || (b.tahunan-a.tahunan); });
+  var adaLolos = pilihan.some(function(p){ return p.lolos; });
+  var mode = danaBebas<=0 ? { k:'tahan', t:'TAHAN UANG', s:bakar>0?'Kas belum melewati dana cadangan '+A.cadanganBulan+' bulan. Jaga kas dulu.':'Isi biaya tetap bulanan supaya napas usaha bisa dihitung.' }
+           : adaLolos ? { k:'gas', t:'BOLEH GAS', s:'Ada pilihan di atas standar. Maksimal '+amRp(Math.min(A.batasGas,danaBebas))+' per keputusan.' }
+           : { k:'tahan', t:'TAHAN UANG', s:'Tidak ada pilihan yang lolos standar imbal hasil '+A.hurdle+'%/tahun. Lebih baik diam daripada memaksa.' };
+  var pajak = Math.max(0, omzetThn-A.pajakBebas)*A.pajakTarif/100;
+  var bln = new Date().toISOString().slice(0,7);
+  AM.riwayat[bln] = { kas:kas, piutang:K.T.piutang, utang:utang, nilai:nilaiUsaha, omzet:K.bln[bln]?K.bln[bln].m:0 };
+  var cekTelat = AM.keputusan.filter(function(k){ return !k.hasil && ((k.cek30 && k.cek30<=amHari()) || (k.cek90 && k.cek90<=amHari())); });
+  AM_D = { K:K, kas:kas, kasSistem:kasSistem, biayaTetap:biayaTetap, cicilan:cicilan, utang:utang, utangPribadi:utangPribadi, bakar:bakar, napas:napas,
+    cadangan:cadangan, danaBebas:danaBebas, rasioCicilan:rasioCicilan, masukRata:masukRata, nilaiUsaha:nilaiUsaha, lini:lini, pilihan:pilihan, mode:mode,
+    omzetThn:omzetThn, pajak:pajak, tahun:tahun, cekTelat:cekTelat };
+  amSimpan();
+  return AM_D;
+}
+function amTebakLini(n){ n = String(n||'').toLowerCase();
+  if(/akusti|studio|kedap|soundproof|peredam|wall ?panel|podcast/.test(n)) return AM_LINI[0];
+  if(/rubber|karet|epoxy|gym|lantai/.test(n)) return AM_LINI[1];
+  if(/interior|furnitur|kabinet|kitchen|cafe|kafe|meja/.test(n)) return AM_LINI[3];
+  if(/renovasi|rumah|villa|bangun|ruko|gudang/.test(n)) return AM_LINI[2];
+  return AM_LINI[4]; }
+function amNilaiUsulan(u){
+  var A = AM.aturan, b = +u.biaya||0, bl = Math.max(1,+u.bulan||1);
+  var kb = +u.buruk||0, kn = +u.normal||0, kg = +u.baik||0;
+  var harap = 0.25*kb + 0.5*kn + 0.25*kg;            /* rata-rata berbobot, condong ke skenario normal */
+  var hati = Math.min(harap, kn);                     /* asumsi hati-hati: tidak lebih tinggi dari normal */
+  var roi = b>0 ? (hati-b)/b*100 : 0, tahunan = roi*12/bl;
+  var payback = hati>0 ? b/(hati/bl) : null;
+  var rugiBuruk = kb < b;
+  var risiko = kb >= b ? 'rendah' : (kb >= b*0.5 ? 'sedang' : 'tinggi');
+  var gagal = [];
+  if(tahunan < A.hurdle) gagal.push('imbal hasil '+tahunan.toFixed(0)+'%/thn < '+A.hurdle+'%');
+  if(payback==null || payback > A.paybackMaks) gagal.push('balik modal '+(payback==null?'tidak terhitung':payback.toFixed(1)+' bln')+' > '+A.paybackMaks+' bln');
+  if(b > A.batasGas) gagal.push('melebihi batas '+amRp(A.batasGas)+' per keputusan');
+  if(risiko==='tinggi' && b > A.batasMin) gagal.push('risiko tinggi (skenario buruk kembali < 50%): uji dulu dengan biaya ≤ '+amRp(A.batasMin));
+  return { id:u.id, nama:u.nama, jenis:u.jenis, biaya:b, bulan:bl, harap:harap, hati:hati, roi:roi, tahunan:tahunan, payback:payback, rugiBuruk:rugiBuruk, risiko:risiko,
+    lolos:gagal.length===0, alasanGagal:gagal.join(' · '), u:u };
+}
+
+/* ---------- Tampilan ---------- */
+function openAlokasiPage(e){
+  ensurePageExists('page-alokasi', function(){ return '<div id="amRoot"></div>'; });
+  switchToPage('page-alokasi', e, renderAlokasi);
+}
+async function renderAlokasi(){
+  var root = document.getElementById('amRoot'); if(!root) return;
+  if(!PBC_UANG_TERBUKA()){ root.innerHTML = '<div class="empty">Alokasi Modal hanya untuk Direktur.</div>'; return; }
+  root.innerHTML = '<div class="empty">⏳ Menghitung posisi modal…</div>';
+  await amMuat(); var D = await amHitung();
+  var tabs = [['ringkas','Ringkasan'],['usulan','Usulan Investasi'],['lini','Lini Usaha'],['keputusan','Catatan Keputusan'+(D.cekTelat.length?' ('+D.cekTelat.length+')':'')],['utang','Utang & Biaya Tetap'],['nilai','Nilai Usaha & Pajak'],['aturan','Aturan Main'],['periksa','Daftar Periksa']];
+  root.innerHTML = '<div class="sec-head"><div class="sec-title">Alokasi <span>Modal</span></div>'
+    + '<div class="sec-sub">Ke mana setiap rupiah PBC pergi, dan apakah layak. Disusun dari prinsip buku <i>The Outsiders</i>.</div></div>'
+    + '<div class="am-tabs">'+tabs.map(function(t){ return '<button class="am-tab'+(AM_TAB===t[0]?' on':'')+'" onclick="AM_TAB=\''+t[0]+'\';renderAlokasi()">'+t[1]+'</button>'; }).join('')+'</div>'
+    + '<div id="amIsi">'+amIsi(D)+'</div>';
+}
+function amKartu(label, nilai, sub, warna){
+  return '<div class="am-k"><div class="am-kl">'+label+'</div><div class="am-kv" style="color:'+(warna||'#0E2A5A')+'">'+nilai+'</div>'+(sub?'<div class="am-ks">'+sub+'</div>':'')+'</div>';
+}
+function amIsi(D){
+  var A = AM.aturan;
+  if(AM_TAB==='ringkas'){
+    var napasTxt = D.napas==null ? '—' : (D.napas>=99?'> 99':D.napas.toFixed(1))+' bulan';
+    return '<div class="am-mode '+D.mode.k+'"><b>'+D.mode.t+'</b><span>'+D.mode.s+'</span></div>'
+      + (D.cekTelat.length?'<div class="am-warn" onclick="AM_TAB=\'keputusan\';renderAlokasi()">⏰ '+D.cekTelat.length+' keputusan sudah waktunya dicek hasilnya. Ketuk untuk menilai.</div>':'')
+      + '<div class="am-grid">'
+      + amKartu('Kas tersedia', amRp(D.kas), (AM.kasManual.saldo!=null?'Saldo rekening yang Bapak isi ('+amTgl(AM.kasManual.tgl)+')':'Dihitung sistem: uang masuk − keluar')+' · <a href="#" onclick="amIsiKas();return false">ubah</a>')
+      + amKartu('Napas usaha', napasTxt, 'Kas ÷ (biaya tetap + cicilan) = '+amRp(D.bakar)+'/bulan', D.napas!=null&&D.napas<A.cadanganBulan?'#c0392b':'#178C6E')
+      + amKartu('Dana cadangan wajib', amRp(D.cadangan), A.cadanganBulan+' bulan biaya tetap + cicilan')
+      + amKartu('Dana bebas untuk investasi', amRp(D.danaBebas), 'Kas − dana cadangan', D.danaBebas>0?'#178C6E':'#c0392b')
+      + amKartu('Piutang', amRp(D.K.T.piutang), 'Termin yang belum dibayar klien', '#96650F')
+      + amKartu('Utang', amRp(D.utang), 'Utang tercatat + PO belum lunas', D.utang>0?'#c0392b':'#0E2A5A')
+      + amKartu('Nilai usaha bersih', amRp(D.nilaiUsaha), 'Kas + piutang − utang', D.nilaiUsaha>=0?'#178C6E':'#c0392b')
+      + amKartu('Cicilan vs pemasukan', D.masukRata>0?D.rasioCicilan.toFixed(0)+'%':(D.cicilan>0?'Belum ada pemasukan':'0%'), 'Batas aman '+A.batasCicilanPct+'%', D.rasioCicilan>A.batasCicilanPct?'#c0392b':'#178C6E')
+      + '</div>'
+      + '<div class="panel" style="margin-top:12px"><div class="panel-title">3 pilihan terbaik saat ini</div>'+amTabelPilihan(D.pilihan.slice(0,3), true)+'</div>';
+  }
+  if(AM_TAB==='usulan'){
+    return '<div class="am-note">Setiap rencana keluar uang di atas '+amRp(A.batasMin)+' dimasukkan di sini. Isi 3 skenario uang kembali: buruk, normal, baik. Sistem memakai asumsi hati-hati (tidak lebih tinggi dari skenario normal), lalu mengurutkan dari imbal hasil terbaik. Pelunasan utang otomatis ikut dibandingkan (imbal hasilnya = bunga yang tidak perlu dibayar).</div>'
+      + '<div class="toolbar"><button class="btn btn-blue" onclick="amFormUsulan()">+ Usulan baru</button></div>'
+      + '<div class="panel">'+amTabelPilihan(D.pilihan, false)+'</div>'
+      + amRiwayatUsulan();
+  }
+  if(AM_TAB==='lini'){
+    var rows = Object.keys(D.lini).filter(function(l){ return D.lini[l].n>0 || AM_LINI.indexOf(l)>-1; }).map(function(l){ var x = D.lini[l];
+      return '<div class="am-card"'+(x.lemah?' style="border-color:#e74c3c"':'')+'><div class="am-ch"><b>'+pbcEsc(l)+'</b><span>'+x.n+' proyek</span></div><div class="am-mini"><div><span>Masuk</span><b>'+amRp(x.masuk)+'</b></div><div><span>Keluar</span><b>'+amRp(x.keluar)+'</b></div><div><span>Untung tunai</span><b style="color:'+(x.laba>=0?'#178C6E':'#c0392b')+'">'+amRp(x.laba)+'</b></div><div><span>Margin</span><b>'+(x.margin==null?'—':x.margin.toFixed(0)+'%')+'</b></div></div>'+(x.lemah?'<div class="am-bad">Di bawah margin minimum '+A.marginMin+'%. Perbaiki harga/biaya atau kurangi.</div>':'')+'</div>'; }).join('');
+    var proyek = D.K.P.map(function(p){ var sel = AM.lini[p.nama]||amTebakLini(p.nama);
+      return '<div class="am-card"><div class="am-ch"><b>'+pbcEsc(p.nama)+'</b><span>margin '+(p.masuk>0?(p.laba/p.masuk*100).toFixed(0)+'%':'—')+'</span></div><select class="form-select am-sel" style="margin-top:6px;width:100%" onchange="amSetLini(\''+encodeURIComponent(p.nama)+'\',this.value)">'+AM_LINI.map(function(l){ return '<option'+(l===sel?' selected':'')+'>'+l+'</option>'; }).join('')+'</select><div class="am-mini"><div><span>Masuk</span><b>'+amRp(p.masuk)+'</b></div><div><span>Keluar</span><b>'+amRp(p.keluar)+'</b></div><div><span>Untung tunai</span><b style="color:'+(p.laba>=0?'#178C6E':'#c0392b')+'">'+amRp(p.laba)+'</b></div></div></div>'; }).join('');
+    return '<div class="am-note">Diukur dari uang tunai yang benar-benar masuk dan keluar, bukan nilai kontrak. Margin = untung tunai ÷ uang masuk.</div>'
+      + '<div class="panel-title" style="margin:6px 0">Per lini usaha</div>'+rows
+      + '<div class="panel-title" style="margin:14px 0 6px">Per proyek (pilih lini usahanya)</div>'+(proyek||'<div class="empty">Belum ada proyek</div>');
+  }
+  if(AM_TAB==='keputusan'){
+    var list = AM.keputusan.slice().sort(function(a,b){ return (b.tgl||'').localeCompare(a.tgl||''); });
+    var benar = AM.keputusan.filter(function(k){ return k.nilai==='benar'; }).length, salah = AM.keputusan.filter(function(k){ return k.nilai==='salah'; }).length;
+    return '<div class="am-note">Setiap keputusan keluar uang dicatat dengan alasan dan hasil yang diharapkan, lalu dinilai 30 dan 90 hari kemudian. Tujuannya belajar dari keputusan sendiri, bukan ikut-ikutan.</div>'
+      + '<div class="am-grid">'+amKartu('Keputusan tercatat', String(AM.keputusan.length))+amKartu('Terbukti benar', String(benar), '', '#178C6E')+amKartu('Terbukti salah', String(salah), '', '#c0392b')+amKartu('Akurasi', (benar+salah)?Math.round(benar/(benar+salah)*100)+'%':'—')+'</div>'
+      + '<div class="toolbar"><button class="btn btn-blue" onclick="amFormKeputusan()">+ Catat keputusan</button></div>'
+      + (list.length ? list.map(function(k){ var telat = !k.hasil && ((k.cek30&&k.cek30<=amHari())||(k.cek90&&k.cek90<=amHari()));
+        return '<div class="am-card'+(telat?' telat':'')+'"><div class="am-ch"><b>'+pbcEsc(k.judul)+'</b><span>'+amTgl(k.tgl)+(k.biaya?' · '+amRp(k.biaya):'')+'</span></div>'
+          + '<div class="am-cl"><span>Alasan</span>'+pbcEsc(k.alasan||'—')+'</div><div class="am-cl"><span>Harapan</span>'+pbcEsc(k.harapan||'—')+'</div>'
+          + '<div class="am-cl"><span>Cek</span>'+amTgl(k.cek30)+' dan '+amTgl(k.cek90)+'</div>'
+          + (k.hasil?'<div class="am-cl"><span>Hasil</span>'+pbcEsc(k.hasil)+' <b style="color:'+(k.nilai==='benar'?'#178C6E':'#c0392b')+'">'+(k.nilai==='benar'?'✓ Benar':'✗ Salah')+'</b></div>':'')
+          + '<div class="am-act"><button class="btn btn-sm btn-gold" onclick="amFormHasil(\''+k.id+'\')">'+(k.hasil?'Ubah hasil':'Nilai hasil')+'</button> <button class="btn btn-sm" onclick="amHapus(\'keputusan\',\''+k.id+'\')">Hapus</button></div></div>'; }).join('') : '<div class="empty">Belum ada keputusan tercatat.</div>');
+  }
+  if(AM_TAB==='utang'){
+    var urut = AM.utang.slice().sort(function(a,b){ return (+b.bungaThn||0)-(+a.bungaThn||0); });
+    return '<div class="panel"><div class="panel-title">Rencana utang: lunasi yang bunganya paling mahal dulu</div>'
+      + '<div class="am-note" style="margin:0 0 8px">Cicilan sekarang '+amRp(D.cicilan)+'/bulan'+(D.masukRata>0?', '+D.rasioCicilan.toFixed(0)+'% dari rata-rata uang masuk':'')+'. Batas aman '+A.batasCicilanPct+'%. '+(D.rasioCicilan>A.batasCicilanPct?'<b style="color:#c0392b">Melewati batas: jangan menambah utang baru.</b>':'')+'</div>'
+      + (urut.length?urut.map(function(u,i){ var bl = (+u.cicilan>0)?Math.ceil((+u.sisa||0)/(+u.cicilan)):null; return '<div class="am-card"><div class="am-ch"><b>'+(i+1)+'. '+pbcEsc(u.nama)+'</b><span>bunga '+(+u.bungaThn||0)+'%/thn</span></div><div class="am-mini"><div><span>Sisa</span><b>'+amRp(u.sisa)+'</b></div><div><span>Cicilan/bln</span><b>'+amRp(u.cicilan)+'</b></div><div><span>Perkiraan lunas</span><b>'+(bl?bl+' bln':'—')+'</b></div></div><div class="am-act"><button class="btn btn-sm btn-gold" onclick="amFormUtang(\''+u.id+'\')">Ubah</button> <button class="btn btn-sm" onclick="amHapus(\'utang\',\''+u.id+'\')">Hapus</button></div></div>'; }).join(''):'<div class="empty" style="padding:16px">Belum ada utang tercatat</div>')
+      + '<div class="toolbar"><button class="btn btn-blue btn-sm" onclick="amFormUtang()">+ Utang</button></div></div>'
+      + (D.K.hutangPo?'<div class="am-note">Ditambah utang PO ke supplier yang belum lunas: '+amRp(D.K.hutangPo)+' (dari menu Purchasing).</div>':'')
+      + '<div class="panel" style="margin-top:12px"><div class="panel-title">Biaya tetap bulanan (hemat dan ramping)</div>'
+      + '<div class="am-scroll"><table class="tbl am-tbl"><tr><th>Biaya</th><th>Per bulan</th><th>Porsi</th><th></th></tr>'
+      + (AM.biayaTetap.length?AM.biayaTetap.map(function(b){ return '<tr><td>'+pbcEsc(b.nama)+'</td><td class="r">'+amRp(b.perBulan)+'</td><td class="c">'+(D.biayaTetap?Math.round(b.perBulan/D.biayaTetap*100):0)+'%</td><td class="c"><a href="#" onclick="amFormBiaya(\''+b.id+'\');return false">ubah</a> · <a href="#" onclick="amHapus(\'biayaTetap\',\''+b.id+'\');return false">hapus</a></td></tr>'; }).join('')+'<tr><td><b>Total</b></td><td class="r"><b>'+amRp(D.biayaTetap)+'</b></td><td></td><td></td></tr>':'<tr><td colspan="4" class="c">Belum ada biaya tetap tercatat</td></tr>')
+      + '</table></div><div class="toolbar"><button class="btn btn-blue btn-sm" onclick="amFormBiaya()">+ Biaya tetap</button></div>'
+      + (D.masukRata>0&&D.biayaTetap>D.masukRata*0.3?'<div class="am-bad">Biaya tetap lebih dari 30% rata-rata uang masuk. Cari yang bisa dipotong.</div>':'')+'</div>';
+  }
+  if(AM_TAB==='nilai'){
+    var ks = Object.keys(AM.riwayat).sort().slice(-12);
+    return '<div class="panel"><div class="panel-title">Nilai usaha bersih per bulan (kas + piutang − utang)</div>'+amGrafik(ks)
+      + '<div class="am-note">Yang dikejar adalah nilai usaha yang terus naik dalam jangka panjang, bukan omzet sesaat. Satu titik tersimpan otomatis setiap bulan saat halaman ini dibuka.</div></div>'
+      + '<div class="panel" style="margin-top:12px"><div class="panel-title">Perkiraan pajak tahun '+D.tahun+' (PPh final UMKM orang pribadi)</div>'
+      + '<div class="am-grid">'+amKartu('Omzet tercatat '+D.tahun, amRp(D.omzetThn))+amKartu('Bebas pajak', amRp(A.pajakBebas), 'Omzet pertama per tahun')+amKartu('Perkiraan PPh final', amRp(D.pajak), A.pajakTarif+'% dari omzet di atas batas bebas', D.pajak>0?'#96650F':'#178C6E')+amKartu('Hasil setelah pajak', amRp(D.kas-D.pajak), 'Kas − perkiraan pajak')+'</div>'
+      + '<div class="am-note">Mengikuti PP 55/2022 yang diubah PP 20/2026: tarif 0,5% untuk orang pribadi dengan omzet sampai Rp4,8 miliar per tahun, tanpa batas waktu, dan Rp500 juta pertama bebas. Catatan penting: CV dan PT biasa tidak lagi boleh memakai tarif ini. Bentuk usaha sebaiknya dipertimbangkan dengan konsultan pajak sebelum berubah. Ini perkiraan, bukan pengganti perhitungan resmi.</div></div>';
+  }
+  if(AM_TAB==='aturan'){
+    var f = [['hurdle','Imbal hasil minimum (%/tahun)','Setiap pengeluaran harus menghasilkan minimal sebesar ini per tahun'],['paybackMaks','Balik modal maksimal (bulan)','Lebih lama dari ini = tolak'],['marginMin','Margin minimum lini usaha (%)','Lini di bawah ini ditandai merah'],['batasGas','Batas maksimal per keputusan (Rp)','Peluang sebagus apa pun, tidak boleh lebih dari ini sekali jalan'],['batasMin','Wajib dicatat mulai (Rp)','Pengeluaran di atas ini wajib masuk usulan & catatan keputusan'],['cadanganBulan','Dana cadangan (bulan biaya tetap)','Kas yang tidak boleh dipakai investasi'],['batasCicilanPct','Batas cicilan (% dari uang masuk)','Di atas ini dilarang menambah utang'],['pajakBebas','Omzet bebas pajak per tahun (Rp)',''],['pajakTarif','Tarif PPh final (%)','']];
+    return '<div class="am-note">Aturan main yang berlaku untuk semua keputusan uang. Ubah hanya kalau keadaan usaha berubah.</div><div class="panel">'
+      + f.map(function(x){ return '<div class="form-group"><label class="form-label">'+x[1]+'</label><input class="form-input" inputmode="decimal" value="'+(A[x[0]]!=null?A[x[0]]:'')+'" onchange="amSetAturan(\''+x[0]+'\',this.value)">'+(x[2]?'<div class="am-hint">'+x[2]+'</div>':'')+'</div>'; }).join('')
+      + '</div><div class="panel" style="margin-top:12px"><div class="panel-title">Batas wewenang tim (desentralisasi)</div><div class="am-note" style="margin:0 0 8px">Di bawah batas ini tim boleh memutuskan sendiri. Di atasnya harus izin Direktur.</div>'
+      + '<div class="form-group"><label class="form-label">Internal (Rp)</label><input class="form-input" inputmode="decimal" value="'+A.wewenang.internal+'" onchange="amSetWewenang(\'internal\',this.value)"></div>'
+      + '<div class="form-group"><label class="form-label">Lapangan (Rp)</label><input class="form-input" inputmode="decimal" value="'+A.wewenang.lapangan+'" onchange="amSetWewenang(\'lapangan\',this.value)"></div></div>';
+  }
+  if(AM_TAB==='periksa') return amDaftarPeriksa(D);
+  return '';
+}
+function amTabelPilihan(list, ringkas){
+  if(!list.length) return '<div class="empty" style="padding:20px">Belum ada usulan. '+(ringkas?'Buka tab "Usulan Investasi".':'')+'</div>';
+  return list.map(function(p,i){
+    return '<div class="am-card"><div class="am-ch"><b>'+(i+1)+'. '+pbcEsc(p.nama)+'</b>'+(p.lolos?'<span class="am-ok">LOLOS</span>':'<span class="am-no">TIDAK LOLOS</span>')+'</div>'
+      + '<div class="am-hint">'+pbcEsc(p.jenis||'')+(p.pasti?' · hasil pasti (bunga yang dihemat)':'')+'</div>'
+      + '<div class="am-mini"><div><span>Biaya</span><b>'+amRp(p.biaya)+'</b></div><div><span>Imbal hasil/thn</span><b>'+(p.tahunan==null?'—':p.tahunan.toFixed(0)+'%')+'</b></div><div><span>Balik modal</span><b>'+(p.payback==null?'—':p.payback.toFixed(1)+' bln')+'</b></div><div><span>Risiko</span><b>'+p.risiko+'</b></div></div>'
+      + (p.lolos?'':'<div class="am-bad">'+pbcEsc(p.alasanGagal)+'</div>')
+      + (p.u && !p.pasti && p.harap!=null?'<div class="am-hint">Uang kembali (hati-hati): '+amRp(p.hati)+' dari skenario buruk '+amRp(p.u.buruk)+' · normal '+amRp(p.u.normal)+' · baik '+amRp(p.u.baik)+'</div>':'')
+      + (!ringkas && p.u?'<div class="am-act"><button class="btn btn-sm btn-blue" onclick="amSetujui(\''+p.id+'\')">Setujui</button> <button class="btn btn-sm btn-gold" onclick="amFormUsulan(\''+p.id+'\')">Ubah</button> <button class="btn btn-sm" onclick="amTolak(\''+p.id+'\')">Tolak</button></div>':'')
+      + '</div>'; }).join('');
+}
+function amRiwayatUsulan(){
+  var r = AM.usulan.filter(function(u){ return u.status!=='usulan'; });
+  if(!r.length) return '';
+  return '<div class="panel" style="margin-top:12px"><div class="panel-title">Sudah diputuskan</div><div class="am-scroll"><table class="tbl am-tbl"><tr><th>Usulan</th><th>Biaya</th><th>Keputusan</th><th>Tanggal</th></tr>'
+    + r.map(function(u){ return '<tr><td>'+pbcEsc(u.nama)+'</td><td class="r">'+amRp(u.biaya)+'</td><td class="c">'+(u.status==='disetujui'?'<span class="am-ok">Disetujui</span>':'<span class="am-no">Ditolak</span>')+'</td><td class="c">'+amTgl(u.tglPutus)+'</td></tr>'; }).join('')+'</table></div></div>';
+}
+function amGrafik(ks){
+  if(ks.length<1) return '<div class="empty">Belum ada riwayat.</div>';
+  var v = ks.map(function(k){ return AM.riwayat[k].nilai||0; }), mx = Math.max.apply(null, v.concat([0])), mn = Math.min.apply(null, v.concat([0])), rg = (mx-mn)||1;
+  var W = 640, H = 200, px = function(i){ return 40+(ks.length===1?(W-60)/2:i*(W-60)/(ks.length-1)); }, py = function(x){ return 15+(H-45)*(1-(x-mn)/rg); };
+  var pts = v.map(function(x,i){ return px(i)+','+py(x); }).join(' ');
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto"><line x1="40" x2="'+(W-20)+'" y1="'+py(0)+'" y2="'+py(0)+'" stroke="#c8ced8" stroke-dasharray="4 4"/>'
+    + '<polyline fill="none" stroke="#014AA1" stroke-width="3" points="'+pts+'"/>'
+    + v.map(function(x,i){ return '<circle cx="'+px(i)+'" cy="'+py(x)+'" r="4" fill="#014AA1"/><text x="'+px(i)+'" y="'+(H-8)+'" font-size="11" text-anchor="middle" fill="#4A5468">'+ks[i].slice(5)+'/'+ks[i].slice(2,4)+'</text>'; }).join('')
+    + '<text x="'+px(v.length-1)+'" y="'+(py(v[v.length-1])-10)+'" font-size="12" text-anchor="middle" font-weight="700" fill="#0E2A5A">'+amRp(v[v.length-1])+'</text></svg>';
+}
+function amDaftarPeriksa(D){
+  var A = AM.aturan, hariIni = amHari();
+  var usulanTanpaKeputusan = AM.usulan.filter(function(u){ return u.status==='disetujui' && !AM.keputusan.some(function(k){ return k.usulanId===u.id; }); }).length;
+  var lemah = Object.keys(D.lini).filter(function(l){ return D.lini[l].lemah; });
+  var items = [
+    ['Pemilik sendiri yang memutuskan alokasi modal', true, 'Halaman ini hanya terbuka untuk Direktur.'],
+    ['Ada standar imbal hasil minimum', A.hurdle>0, 'Standar sekarang '+A.hurdle+'%/tahun, balik modal maks '+A.paybackMaks+' bulan.'],
+    ['Semua pilihan dihitung dan diurutkan', AM.usulan.length>0, AM.usulan.length?AM.usulan.length+' usulan tercatat, diurutkan otomatis.':'Belum ada usulan tercatat.'],
+    ['Asumsi hati-hati dipakai', true, 'Sistem tidak pernah memakai angka di atas skenario normal.'],
+    ['Diukur dari uang tunai, bukan omzet', D.K.P.some(function(p){ return p.nKas>0; }), D.K.P.some(function(p){ return p.nKas>0; })?'Buku Kas proyek terisi.':'Isi Buku Kas di proyek supaya untung tunai terhitung.'],
+    ['Hasil setelah pajak diperhatikan', true, 'Perkiraan PPh '+D.tahun+': '+amRp(D.pajak)+'.'],
+    ['Hemat: biaya tetap tercatat dan terkendali', AM.biayaTetap.length>0 && !(D.masukRata>0 && D.biayaTetap>D.masukRata*0.3), AM.biayaTetap.length?'Biaya tetap '+amRp(D.biayaTetap)+'/bulan.':'Belum ada biaya tetap tercatat.'],
+    ['Utang secukupnya', D.rasioCicilan<=A.batasCicilanPct, 'Cicilan '+(D.masukRata>0?D.rasioCicilan.toFixed(0)+'%':amRp(D.cicilan))+' dari uang masuk (batas '+A.batasCicilanPct+'%).'],
+    ['Yang tidak menghasilkan ditandai', lemah.length===0, lemah.length?'Lini di bawah standar: '+lemah.join(', '):'Tidak ada lini di bawah margin '+A.marginMin+'%.'],
+    ['Simpan uang kalau tidak ada peluang bagus', true, 'Status sekarang: '+D.mode.t+'.'],
+    ['Berani saat ada peluang bagus', !(D.mode.k==='gas' && AM.usulan.filter(function(u){ return u.status==='disetujui'; }).length===0), D.mode.k==='gas'?'Ada pilihan lolos standar. Pertimbangkan untuk dijalankan.':'Belum ada pilihan yang lolos.'],
+    ['Tim diberi wewenang (desentralisasi)', A.wewenang.internal>0, 'Internal sampai '+amRp(A.wewenang.internal)+', Lapangan sampai '+amRp(A.wewenang.lapangan)+'.'],
+    ['Keputusan dicatat dan dinilai', D.cekTelat.length===0 && usulanTanpaKeputusan===0, D.cekTelat.length?D.cekTelat.length+' keputusan belum dinilai padahal sudah waktunya.':(usulanTanpaKeputusan?usulanTanpaKeputusan+' usulan disetujui tanpa catatan keputusan.':'Semua keputusan tercatat dan tepat waktu.')],
+    ['Berpikir jangka panjang: nilai usaha dipantau', Object.keys(AM.riwayat).length>0, 'Riwayat nilai usaha: '+Object.keys(AM.riwayat).length+' bulan.']
+  ];
+  var ok = items.filter(function(x){ return x[1]; }).length;
+  return '<div class="am-mode '+(ok>=12?'gas':'tahan')+'"><b>Skor disiplin '+ok+'/14</b><span>Daftar periksa dari prinsip <i>The Outsiders</i>, diperiksa otomatis dari data.</span></div>'
+    + items.map(function(x,i){ return '<div class="am-chk"><span class="'+(x[1]?'y':'n')+'">'+(x[1]?'✓':'!')+'</span><div><b>'+(i+1)+'. '+x[0]+'</b><div class="am-hint">'+pbcEsc(x[2])+'</div></div></div>'; }).join('');
+}
+
+/* ---------- Form & aksi ---------- */
+function amForm(judul, fields, nilai, onSimpan){
+  var ov = document.getElementById('amModal');
+  if(!ov){ ov = document.createElement('div'); ov.id = 'amModal'; ov.className = 'modal-overlay'; document.body.appendChild(ov); }
+  nilai = nilai||{};
+  ov.innerHTML = '<div class="modal"><div class="modal-title">'+judul+'</div>'
+    + fields.map(function(f){ var v = nilai[f.k]!=null?nilai[f.k]:(f.d!=null?f.d:'');
+      var inp = f.t==='select' ? '<select class="form-select" id="amf_'+f.k+'">'+f.o.map(function(o){ return '<option'+(o===v?' selected':'')+'>'+o+'</option>'; }).join('')+'</select>'
+        : f.t==='area' ? '<textarea class="form-input" id="amf_'+f.k+'" rows="3">'+pbcEsc(v)+'</textarea>'
+        : '<input class="form-input" id="amf_'+f.k+'" type="'+(f.t==='date'?'date':'text')+'"'+(f.t==='num'?' inputmode="decimal"':'')+' value="'+pbcEsc(f.t==='num'&&v!==''?Number(v).toLocaleString('id-ID'):v)+'"'+(f.p?' placeholder="'+pbcEsc(f.p)+'"':'')+'>';
+      return '<div class="form-group"><label class="form-label">'+f.l+'</label>'+inp+(f.h?'<div class="am-hint">'+f.h+'</div>':'')+'</div>'; }).join('')
+    + '<div class="modal-footer"><button class="btn btn-gold" onclick="document.getElementById(\'amModal\').classList.remove(\'show\')">Batal</button><button class="btn btn-blue" id="amfSimpan">Simpan</button></div></div>';
+  ov.classList.add('show');
+  document.getElementById('amfSimpan').onclick = function(){
+    var o = {}, err = null;
+    fields.forEach(function(f){ var el = document.getElementById('amf_'+f.k), v = el.value;
+      if(f.t==='num'){ v = amNum(v); if(f.req && (v==null||isNaN(v))) err = f.l+' wajib diisi'; }
+      else if(f.req && !String(v).trim()) err = f.l+' wajib diisi';
+      o[f.k] = v; });
+    if(err){ notif(err,'var(--red)'); return; }
+    ov.classList.remove('show'); onSimpan(o); amSimpan(); renderAlokasi();
+  };
+}
+function amCari(kol,id){ return AM[kol].filter(function(x){ return x.id===id; })[0]; }
+function amFormUsulan(id){
+  var u = id ? amCari('usulan',id) : null;
+  amForm(u?'Ubah usulan':'Usulan pengeluaran baru', [
+    {k:'nama',l:'Nama usulan',req:1,p:'cth: Iklan Meta rubber gym 14 hari'},
+    {k:'jenis',l:'Jenis',t:'select',o:AM_JENIS,d:AM_JENIS[0]},
+    {k:'biaya',l:'Biaya (Rp)',t:'num',req:1},
+    {k:'bulan',l:'Dalam berapa bulan uangnya kembali?',t:'num',d:3,req:1},
+    {k:'buruk',l:'Uang kembali, skenario buruk (Rp)',t:'num',req:1,h:'Kalau hasilnya mengecewakan'},
+    {k:'normal',l:'Uang kembali, skenario normal (Rp)',t:'num',req:1,h:'Yang paling mungkin terjadi'},
+    {k:'baik',l:'Uang kembali, skenario baik (Rp)',t:'num',req:1,h:'Kalau semua berjalan lancar'},
+    {k:'catatan',l:'Dasar perkiraan',t:'area',h:'Dari data apa angka di atas? (cth: 1 chat per Rp50 rb, 1 dari 5 chat jadi proyek Rp15 jt, untung 30%)'}
+  ], u, function(o){ if(u) Object.assign(u,o); else AM.usulan.push(Object.assign({ id:amId(), status:'usulan', tgl:amHari() }, o)); });
+}
+function amSetujui(id){
+  var u = amCari('usulan',id); if(!u) return; var p = amNilaiUsulan(u);
+  if(!p.lolos && !confirm('Usulan ini TIDAK lolos standar ('+p.alasanGagal+').\n\nTetap disetujui? Alasannya wajib dicatat.')) return;
+  amForm('Catat keputusan: '+pbcEsc(u.nama), [
+    {k:'alasan',l:'Alasan menyetujui',t:'area',req:1,d:p.lolos?'Lolos standar: imbal hasil '+p.tahunan.toFixed(0)+'%/thn, balik modal '+(p.payback?p.payback.toFixed(1):'—')+' bln.':''},
+    {k:'harapan',l:'Hasil yang diharapkan (terukur)',t:'area',req:1,d:'Uang kembali minimal '+amRp(p.hati)+' dalam '+p.bulan+' bulan.'}
+  ], null, function(o){ u.status = 'disetujui'; u.tglPutus = amHari();
+    AM.keputusan.push({ id:amId(), usulanId:u.id, tgl:amHari(), judul:u.nama, biaya:u.biaya, alasan:o.alasan, harapan:o.harapan, cek30:amTambahHari(amHari(),30), cek90:amTambahHari(amHari(),90) }); });
+}
+function amTolak(id){ var u = amCari('usulan',id); if(!u || !confirm('Tolak usulan "'+u.nama+'"?')) return; u.status='ditolak'; u.tglPutus=amHari(); amSimpan(); renderAlokasi(); }
+function amFormKeputusan(){
+  amForm('Catat keputusan', [
+    {k:'judul',l:'Keputusan',req:1,p:'cth: Tidak menambah saldo iklan sampai cara menutup chat diperbaiki'},
+    {k:'biaya',l:'Uang yang dipakai (Rp, kosongkan kalau tidak ada)',t:'num'},
+    {k:'alasan',l:'Alasan',t:'area',req:1},{k:'harapan',l:'Hasil yang diharapkan (terukur)',t:'area',req:1},
+    {k:'tgl',l:'Tanggal keputusan',t:'date',d:amHari()}
+  ], null, function(o){ o.id = amId(); o.cek30 = amTambahHari(o.tgl||amHari(),30); o.cek90 = amTambahHari(o.tgl||amHari(),90); AM.keputusan.push(o); });
+}
+function amFormHasil(id){
+  var k = amCari('keputusan',id); if(!k) return;
+  amForm('Nilai hasil: '+pbcEsc(k.judul), [
+    {k:'hasil',l:'Apa yang benar-benar terjadi?',t:'area',req:1},
+    {k:'nilai',l:'Keputusan ini terbukti',t:'select',o:['benar','salah'],d:'benar'},
+    {k:'pelajaran',l:'Pelajaran untuk keputusan berikutnya',t:'area'}
+  ], k, function(o){ Object.assign(k,o); k.tglNilai = amHari(); });
+}
+function amFormUtang(id){
+  var u = id ? amCari('utang',id) : null;
+  amForm(u?'Ubah utang':'Tambah utang', [
+    {k:'nama',l:'Nama utang / pemberi pinjaman',req:1},{k:'sisa',l:'Sisa utang (Rp)',t:'num',req:1},
+    {k:'bungaThn',l:'Bunga per tahun (%)',t:'num',d:0,h:'Pinjaman tanpa bunga isi 0'},{k:'cicilan',l:'Cicilan per bulan (Rp)',t:'num',d:0}
+  ], u, function(o){ if(u) Object.assign(u,o); else AM.utang.push(Object.assign({ id:amId() }, o)); });
+}
+function amFormBiaya(id){
+  var b = id ? amCari('biayaTetap',id) : null;
+  amForm(b?'Ubah biaya tetap':'Tambah biaya tetap', [{k:'nama',l:'Nama biaya',req:1,p:'cth: Gaji Direktur, sewa alat, internet, langganan'},{k:'perBulan',l:'Per bulan (Rp)',t:'num',req:1}],
+    b, function(o){ if(b) Object.assign(b,o); else AM.biayaTetap.push(Object.assign({ id:amId() }, o)); });
+}
+function amIsiKas(){
+  amForm('Saldo kas sebenarnya', [{k:'saldo',l:'Saldo rekening + tunai PBC hari ini (Rp)',t:'num',h:'Kosongkan untuk memakai hitungan sistem (uang masuk − keluar dari semua proyek)'}], AM.kasManual,
+    function(o){ AM.kasManual = { saldo:o.saldo, tgl:o.saldo==null?null:amHari() }; });
+}
+function amHapus(kol,id){ if(!confirm('Hapus data ini?')) return; AM[kol] = AM[kol].filter(function(x){ return x.id!==id; }); amSimpan(); renderAlokasi(); }
+function amSetLini(nama,l){ AM.lini[decodeURIComponent(nama)] = l; amSimpan(); renderAlokasi(); }
+function amSetAturan(k,v){ var n = amNum(v); if(n==null||isNaN(n)){ notif('Isi angka','var(--red)'); return; } AM.aturan[k] = n; amSimpan(); notif('Aturan disimpan'); }
+function amSetWewenang(k,v){ var n = amNum(v); if(n==null||isNaN(n)) return; AM.aturan.wewenang[k] = n; amSimpan(); notif('Batas wewenang disimpan'); }
 
 </script>
 </body>
