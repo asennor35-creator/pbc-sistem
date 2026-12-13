@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://sistem.pratamabuild.id/sitemap-staytap.xml
