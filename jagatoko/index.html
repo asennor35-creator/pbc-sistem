@@ -55,7 +55,7 @@ input:focus{border-color:var(--acc);outline:0}
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mut);font-weight:600;font-size:12px}td.c,th.c{text-align:center}td.r,th.r{text-align:right}
 .sec{font-size:12px;font-weight:800;color:var(--mut);letter-spacing:.5px;margin:16px 2px 8px}
 .back{background:none;border:0;color:var(--acc);font-weight:800;font-size:14px;cursor:pointer;padding:0}
-</style></head><body>
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script></head><body>
 <div id="app"></div>
 <script>
 const IC={
@@ -1062,6 +1062,103 @@ window.vPantau=function(){
 
  h+=`<div class="br-sec">Aktivitas terbaru</div><div class="br-list">${D.kejadian.slice(0,5).map(k=>`<div class="it"><span class="sm">${esc(k.x)}</span><span class="mut sm">${k.t}</span></div>`).join('')||'<div class="it mut sm">Belum ada aktivitas</div>'}</div><div style="height:96px"></div>`;
  return h};
+})();
+
+</script>
+<script>
+/* ===== Sinkron data toko ke server (Supabase PBC Sistem) =====
+   HP toko membuat kunci acak sendiri. HP lain (pemilik) disambungkan lewat link/QR berisi kunci itu. */
+(function(){
+const SB='https://kgepjieyvqgpjvqebrgb.supabase.co',KEY='sb_publishable_OQZdQV_QLozPk8aTDhvhkg_4IMOv7CE',LS='jt_sinkron';
+let SY=null;try{SY=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
+const simpanSY=()=>{try{localStorage.setItem(LS,JSON.stringify(SY))}catch(e){}};
+const ST={sibuk:false,status:SY&&SY.id?'menunggu':'belum',jam:'',gagal:0,t:null};
+window.JT_SY=()=>({...SY,k:undefined,status:ST.status,jam:ST.jam});
+async function rpc(fn,args){const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});
+ const j=await r.json().catch(()=>null);if(!r.ok)throw new Error((j&&j.message)||('HTTP '+r.status));return j}
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const salin=()=>{D.noSeq=noSeq;return JSON.parse(JSON.stringify(D))};
+let BASE=null;DB.get('sinkronBase').then(x=>{if(x&&!BASE)BASE=x}).catch(()=>{});
+const setBase=d=>{BASE=JSON.parse(JSON.stringify(d));DB.set('sinkronBase',BASE).catch(()=>{})};
+function kotor(){if(!BASE)return Object.keys(D);const d=salin();return [...new Set([...Object.keys(d),...Object.keys(BASE)])].filter(k=>!eq(d[k],BASE[k]))}
+const kunciItem=o=>o&&typeof o=='object'&&!Array.isArray(o)?(o.id!=null?'i'+o.id:o.no!=null?'n'+o.no:null):null;
+const objek=o=>o&&typeof o=='object'&&!Array.isArray(o);
+function g3(b,l,s){if(eq(l,b))return s;if(eq(s,b))return l;
+ if(Array.isArray(l)&&Array.isArray(s)&&l.concat(s,b||[]).every(x=>kunciItem(x)!==null))return gArr(b||[],l,s);
+ if(objek(l)&&objek(s)){const o={};new Set([...Object.keys(l),...Object.keys(s)]).forEach(k=>{const v=g3(objek(b)?b[k]:undefined,l[k],s[k]);if(v!==undefined)o[k]=v});return o}
+ return l}
+function gArr(b,l,s){const B=new Map(b.map(x=>[kunciItem(x),x])),L=new Map(l.map(x=>[kunciItem(x),x])),S=new Map(s.map(x=>[kunciItem(x),x]));const out=[];
+ const satu=k=>{const bb=B.get(k),ll=L.get(k),ss=S.get(k);
+  if(ll&&ss)return g3(bb,ll,ss);
+  if(ll&&!ss)return bb?(eq(ll,bb)?undefined:ll):ll;
+  if(!ll&&ss)return bb?(eq(ss,bb)?undefined:ss):ss};
+ s.forEach(x=>{const v=satu(kunciItem(x));if(v!==undefined)out.push(v)});
+ l.forEach(x=>{const k=kunciItem(x);if(!S.has(k)){const v=satu(k);if(v!==undefined)out.push(v)}});return out}
+function gabung(lokal,server){const o={};new Set([...Object.keys(lokal),...Object.keys(server)]).forEach(k=>{const v=g3(BASE?BASE[k]:undefined,lokal[k],server[k]);if(v!==undefined)o[k]=v});
+ o.noSeq=Math.max(+lokal.noSeq||0,+server.noSeq||0);return o}
+function terapkan(data){const siap=D.siap;Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,JSON.parse(JSON.stringify(data)));if(siap&&!D.siap)D.siap=siap;
+ const kosong=dataKosong();Object.keys(kosong).forEach(k=>{if(D[k]===undefined)D[k]=kosong[k]});Object.keys(kosong.atur).forEach(k=>{if(D.atur[k]===undefined)D.atur[k]=kosong.atur[k]});
+ noSeq=Math.max(noSeq,+D.noSeq||0);D.noSeq=noSeq}
+const jam=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+'.'+String(d.getMinutes()).padStart(2,'0')};
+function tanda(s){ST.status=s;if(s=='ok')ST.jam=jam();const e=document.getElementById('jtSyc');if(e)e.outerHTML=chip()}
+function acak(){const a=new Uint8Array(32);crypto.getRandomValues(a);return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+
+async function kirim(){if(ST.sibuk||!SIAP||!D.siap)return;if(!navigator.onLine){tanda('offline');return}
+ ST.sibuk=true;try{
+  if(!SY||!SY.id){const k=acak();const id=await rpc('jt_buat',{p_kunci:k,p_nama:D.atur.toko||''});SY={id,k,ver:0};simpanSY();BASE=null}
+  for(let i=0;i<4;i++){const ubah=kotor();if(!ubah.length&&BASE){tanda('ok');break}
+   const d=salin();const r=await rpc('jt_simpan',{p_id:SY.id,p_kunci:SY.k,p_data:d,p_base:SY.ver});
+   if(r.ok){SY.ver=r.ver;simpanSY();setBase(d);tanda('ok');break}
+   const sv=r.data||{};const g=BASE?gabung(d,sv):{...sv,...d};terapkan(g);SY.ver=r.ver;simpanSY();setBase(sv);S0();R(true)}
+  ST.gagal=0}catch(e){ST.gagal++;tanda(/akses ditolak/.test(e.message)?'ditolak':'gagal');console.warn('sinkron',e)}
+ finally{ST.sibuk=false}}
+async function tarik(paksa){if(ST.sibuk||!SY||!SY.id||!SIAP)return;if(document.hidden&&!paksa)return;if(!navigator.onLine){tanda('offline');return}
+ if(kotor().length&&D.siap){return kirim()}
+ const sibukUI=S.sheet||(S.cart&&S.cart.length)||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));if(sibukUI&&!paksa)return;
+ ST.sibuk=true;try{const v=await rpc('jt_ver',{p_id:SY.id,p_kunci:SY.k});
+  if(v>SY.ver||paksa){const r=await rpc('jt_ambil',{p_id:SY.id,p_kunci:SY.k});if(r&&r.data&&Object.keys(r.data).length){terapkan(r.data);SY.ver=r.ver;simpanSY();setBase(r.data);S0();R(true)}}
+  tanda('ok')}catch(e){tanda(/akses ditolak/.test(e.message)?'ditolak':'gagal')}finally{ST.sibuk=false}}
+const S0=window.simpan;
+window.simpan=function(){S0();clearTimeout(ST.t);ST.t=setTimeout(kirim,2500)};
+setInterval(()=>tarik(false),12000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tarik(false)});
+addEventListener('online',()=>kirim());
+addEventListener('pagehide',()=>{if(SY&&SY.id&&kotor().length&&navigator.sendBeacon){}});
+
+/* sambungkan HP lain lewat link #sambung=<id>.<kunci> */
+async function sambung(){const m=location.hash.match(/sambung=([0-9a-f-]{36})\.([A-Za-z0-9_-]{32,})/);if(!m)return false;
+ history.replaceState(null,'',location.pathname+location.search);
+ if(SY&&SY.id==m[1]){toast('HP ini sudah tersambung');return true}
+ const ada=D.siap&&((D.nota||[]).length||(D.barang||[]).length);
+ if(ada&&!confirm('HP ini sudah berisi data toko. Ganti dengan data toko dari link ini?'))return true;
+ try{const r=await rpc('jt_ambil',{p_id:m[1],p_kunci:m[2]});SY={id:m[1],k:m[2],ver:r.ver};simpanSY();terapkan(r.data||{});setBase(r.data||{});S0();S.v='scan';S.tab='pantau';R();toast('Tersambung ke '+(D.atur.toko||'toko'))}
+ catch(e){toast(/akses ditolak/.test(e.message)?'Link tidak berlaku':'Gagal tersambung, periksa internet')}return true}
+(function tunggu(){if(!SIAP)return setTimeout(tunggu,150);sambung().then(s=>{if(!s){if(SY&&SY.id)tarik(true);else kirim()}})})();
+window.addEventListener('hashchange',()=>{if(/sambung=/.test(location.hash))sambung()});
+
+/* tampilan */
+function chip(){const t={ok:'Tersimpan di server '+ST.jam,menunggu:'Menghubungkan server…',belum:'Belum tersimpan di server',offline:'Offline · dikirim saat ada internet',gagal:'Gagal kirim · dicoba lagi',ditolak:'Kunci server tidak berlaku'}[ST.status]||'';
+ const w=ST.status=='ok'?'#1E9E5A':ST.status=='menunggu'?'#B98500':'#D7263D';
+ return `<button id="jtSyc" onclick="go({sheet:'sinkron'})" style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.95);color:${w};border:0;border-radius:20px;padding:4px 10px;font-size:11.5px;font-weight:700;margin-top:8px"><span style="width:7px;height:7px;border-radius:50%;background:${w}"></span>${t}</button>`}
+window.jtChip=chip;
+const VP=window.vPantau;window.vPantau=function(){return VP().replace('<div class="br-cari">',chip()+'<div class="br-cari" style="margin-top:8px">')};
+const VL=window.vLainnya;window.vLainnya=function(){return VL().replace(`<button onclick="go({tab:'atur'})">`,`<button onclick="go({sheet:'sinkron'})">${ic('kirim' in IC?'kirim':'nota')}Sinkron &amp; HP pemilik</button><button onclick="go({tab:'atur'})">`)};
+window.jtSalinLink=function(){const l=linkSambung();(navigator.clipboard?navigator.clipboard.writeText(l):Promise.reject()).then(()=>toast('Link disalin'),()=>prompt('Salin link ini:',l))};
+const linkSambung=()=>SY&&SY.id?location.origin+location.pathname+'#sambung='+SY.id+'.'+SY.k:'';
+window.jtKirimSekarang=function(){kirim().then(()=>tarik(true))};
+window.shSinkron=function(){const ok=SY&&SY.id;let qr='';
+ if(ok&&window.qrcode){const q=qrcode(0,'M');q.addData(linkSambung());q.make();qr=q.createSvgTag({cellSize:5,margin:2})}
+ const wa='https://wa.me/?text='+encodeURIComponent('Link HP pemilik Jaga Toko '+(D.atur.toko||'')+' (jangan dibagikan ke orang lain):\n'+linkSambung());
+ return `<div class="row"><div class="h1">Sinkron &amp; HP pemilik</div><button class="back" onclick="go({sheet:null})">Tutup</button></div>
+ <div style="margin:10px 0">${chip()}</div>
+ <div class="mut sm" style="line-height:1.5">Semua data toko otomatis tersimpan di server. Kalau HP toko hilang atau rusak, data tetap aman. Pemilik bisa memantau dari HP sendiri dari mana saja.</div>
+ ${ok?`<div class="card" style="margin-top:12px;text-align:center"><div class="b" style="margin-bottom:6px">Sambungkan HP pemilik</div>
+ <div class="mut sm">Di HP pemilik, buka kamera lalu scan QR ini. Atau kirim link lewat WhatsApp ke nomor pemilik sendiri.</div>
+ <div style="width:210px;margin:12px auto">${qr||'<div class="mut sm">QR sedang dimuat…</div>'}</div>
+ <a class="btn" style="display:block;text-decoration:none" href="${wa}" target="_blank" rel="noopener">Kirim link ke WhatsApp pemilik</a>
+ <button class="btn btn2" style="margin-top:8px" onclick="jtSalinLink()">Salin link</button>
+ <div class="sm" style="color:var(--bad);margin-top:10px;line-height:1.45">Link ini adalah kunci toko. Jangan dibagikan ke karyawan atau orang lain. Di HP pemilik tetap perlu PIN pemilik untuk masuk.</div></div>`:''}
+ <button class="btn btn2" style="margin-top:10px" onclick="jtKirimSekarang()">Sinkron sekarang</button>`};
 })();
 
 </script>
