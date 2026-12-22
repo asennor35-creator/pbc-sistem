@@ -119,7 +119,7 @@ var aktif=()=>D.nota.filter(n=>!n.batal);
 var tunaiMasuk=()=>aktif().filter(n=>n.metode=='Tunai').reduce((a,n)=>a+totalNota(n),0);
 const seharusnya=()=>D.shift.modal+tunaiMasuk()-D.shift.keluar;
 const orang=id=>D.tim.find(t=>t.id==id);
-function toast(t){S.toast=t;R();clearTimeout(window._tt);window._tt=setTimeout(()=>{S.toast=null;R()},2200)}
+function toast(t){S.toast=null;let el=document.getElementById('toastbox');if(!el){el=document.createElement('div');el.id='toastbox';el.className='toast';document.body.appendChild(el)}el.textContent=t;el.style.display='block';clearTimeout(window._tt);window._tt=setTimeout(()=>{el.style.display='none'},2400)}
 function go(o){Object.assign(S,o);R();scrollTo(0,0)}
 
 /* ===== LAYAR ===== */
