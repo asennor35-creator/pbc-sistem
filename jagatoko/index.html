@@ -1074,6 +1074,10 @@ let SY=null;try{SY=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
 const simpanSY=()=>{try{localStorage.setItem(LS,JSON.stringify(SY))}catch(e){}};
 const ST={sibuk:false,status:SY&&SY.id?'menunggu':'belum',jam:'',gagal:0,t:null};
 window.JT_SY=()=>({...SY,k:undefined,status:ST.status,jam:ST.jam});
+window.JT_KUNCI=()=>SY&&SY.id?{id:SY.id,k:SY.k}:null;
+window.JT_PASANG=function(o){SY={id:o.id,k:o.k,ver:0};simpanSY();BASE=null;ST.status='menunggu'};
+window.JT_ACAK=()=>acak();
+window.JT_RPC=(f,a)=>rpc(f,a);
 async function rpc(fn,args){const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});
  const j=await r.json().catch(()=>null);if(!r.ok)throw new Error((j&&j.message)||('HTTP '+r.status));return j}
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -1159,6 +1163,111 @@ window.shSinkron=function(){const ok=SY&&SY.id;let qr='';
  <button class="btn btn2" style="margin-top:8px" onclick="jtSalinLink()">Salin link</button>
  <div class="sm" style="color:var(--bad);margin-top:10px;line-height:1.45">Link ini adalah kunci toko. Jangan dibagikan ke karyawan atau orang lain. Di HP pemilik tetap perlu PIN pemilik untuk masuk.</div></div>`:''}
  <button class="btn btn2" style="margin-top:10px" onclick="jtKirimSekarang()">Sinkron sekarang</button>`};
+})();
+
+</script><script>
+/* ===== Pendaftaran toko, masa gratis 14 hari, aktivasi =====
+   Status dibaca dari server (jam server). Habis masa aktif = hanya bisa lihat: kasir, absen & simpan data dikunci. */
+(function(){
+const WA_PBC='6285745026574',LS='jt_lisensi';
+let L=null;try{L=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
+const simpanL=()=>{try{localStorage.setItem(LS,JSON.stringify(L))}catch(e){}};
+const ms=x=>x?new Date(x).getTime():0;
+const kini=()=>Date.now()+(L&&L.off||0);
+const akhir=()=>L?Math.max(ms(L.coba_sampai),ms(L.aktif_sampai)):0;
+const aktif=()=>!!(L&&ms(L.aktif_sampai)>kini());
+const habis=()=>!!(L&&L.terdaftar!=null&&akhir()&&kini()>akhir());
+const sisaHari=()=>Math.max(0,Math.ceil((akhir()-kini())/864e5));
+const tgl=x=>{const d=new Date(x);return d.getDate()+' '+BLN[d.getMonth()]+' '+d.getFullYear()};
+const idPendek=()=>{const k=JT_KUNCI();return k?k.id.slice(0,8).toUpperCase():'-'};
+window.JT_HABIS=habis;
+
+async function cek(){const k=JT_KUNCI();if(!k||!navigator.onLine)return;
+ try{const r=await JT_RPC('jt_status',{p_id:k.id,p_kunci:k.k});if(!r)return;
+  const lama=habis();L={...r,off:ms(r.sekarang)-Date.now(),cek:Date.now()};simpanL();
+  if(!r.terdaftar&&D.siap&&!S.sheet){go({sheet:'daftarToko'});return}
+  if(lama!==habis()||S.tab=='pantau'||S.v=='scan')R(true)}catch(e){console.warn('status',e)}}
+
+/* ---------- pendaftaran di layar pertama ---------- */
+const VS=window.vSetup;
+window.vSetup=function(){const st=S.setup||{};const kartu=`<div class="card"><span class="lbl">Nama pemilik</span><input id="st_pemilik" value="${esc(st.pemilik||'')}" placeholder="mis. Pak Made">
+ <span class="lbl">No. WhatsApp pemilik</span><input id="st_wapem" inputmode="tel" value="${esc(st.wapem||'')}" placeholder="08xx">
+ <span class="lbl">Kota</span><input id="st_kota" value="${esc(st.kota||'')}" placeholder="mis. Tabanan">
+ <div class="mut sm" style="margin-top:8px;line-height:1.45">Gratis 14 hari, tanpa kartu kredit. Butuh internet saat mendaftar.</div></div>`;
+ return VS().replace('<div class="card"><span class="lbl">PIN pemilik',kartu+'<div class="card"><span class="lbl">PIN pemilik')};
+const SS=window.selesaiSetup;
+window.selesaiSetup=async function(){if(S.daftarSibuk)return;
+ const ingat=()=>{S.setup={toko:val('st_toko'),alamat:val('st_alamat'),wa:val('st_wa'),pemilik:val('st_pemilik'),wapem:val('st_wapem'),kota:val('st_kota')}};ingat();
+ const toko=val('st_toko'),pem=val('st_pemilik'),wa=val('st_wapem'),kota=val('st_kota'),pin=val('st_pin');
+ if(!toko){toast('Isi nama toko');return}if(!pem){toast('Isi nama pemilik');return}if(wa.replace(/\D/g,'').length<9){toast('Isi nomor WhatsApp pemilik');return}
+ if(!/^\d{4,6}$/.test(pin)){toast('PIN 4–6 angka');return}if(pin!=val('st_pin2')){toast('PIN tidak sama');return}
+ if(!navigator.onLine){toast('Butuh internet untuk mendaftar');return}
+ if(!JT_KUNCI()){S.daftarSibuk=true;const b=document.querySelector('button[onclick="selesaiSetup()"]');if(b){b.disabled=true;b.textContent='Mendaftarkan…'}
+  try{const k=JT_ACAK();const id=await JT_RPC('jt_daftar',{p_kunci:k,p_nama:toko,p_pemilik:pem,p_wa:wa,p_kota:kota});JT_PASANG({id,k})}
+  catch(e){S.daftarSibuk=false;if(b){b.disabled=false;b.textContent='Mulai'}toast('Gagal mendaftar, periksa internet');return}
+  S.daftarSibuk=false}
+ S.daftar={toko,pem,wa,kota};SS();setTimeout(()=>{go({sheet:'terdaftar'});cek()},300)};
+
+const pesanDaftar=d=>`Halo Pratama Build, saya baru daftar Jaga Toko.\nToko: ${d.toko}\nPemilik: ${d.pem}\nWA: ${d.wa}\nKota: ${d.kota||'-'}\nID toko: ${idPendek()}`;
+window.shTerdaftar=function(){const d=S.daftar||{toko:D.atur.toko,pem:'',wa:'',kota:''};
+ return `<div class="h1">Toko terdaftar 🎉</div><div class="mut sm" style="margin-top:6px;line-height:1.5">${esc(d.toko)} bisa dipakai gratis selama 14 hari. Kirim data pendaftaran ke Pratama Build supaya kami bisa membantu bila ada kendala.</div>
+ <a class="btn" style="display:block;text-decoration:none;margin-top:14px;background:#25D366" href="https://wa.me/${WA_PBC}?text=${encodeURIComponent(pesanDaftar(d))}" target="_blank" rel="noopener" onclick="setTimeout(()=>go({sheet:null}),400)">Kirim lewat WhatsApp</a>
+ <button class="btn btn2" style="margin-top:8px" onclick="go({sheet:null})">Nanti</button>`};
+
+/* toko lama yang belum punya data pemilik */
+window.shDaftarToko=function(){const st=S.lengkap||{};return `<div class="h1">Lengkapi pendaftaran</div><div class="mut sm" style="margin-top:4px;line-height:1.5">Sekali saja. Data ini dipakai untuk masa gratis & aktivasi Jaga Toko.</div>
+ <div class="card" style="margin-top:10px"><span class="lbl">Nama pemilik</span><input id="lk_pem" value="${esc(st.pem||'')}"><span class="lbl">No. WhatsApp pemilik</span><input id="lk_wa" inputmode="tel" value="${esc(st.wa||D.atur.waToko||'')}"><span class="lbl">Kota</span><input id="lk_kota" value="${esc(st.kota||'')}"></div>
+ <button class="btn" onclick="jtLengkapi()">Simpan</button>`};
+window.jtLengkapi=async function(){const pem=val('lk_pem'),wa=val('lk_wa'),kota=val('lk_kota');S.lengkap={pem,wa,kota};
+ if(!pem){toast('Isi nama pemilik');return}if(wa.replace(/\D/g,'').length<9){toast('Isi nomor WhatsApp');return}
+ const k=JT_KUNCI();if(!k){toast('Menghubungkan server… coba lagi sebentar');return}
+ try{await JT_RPC('jt_lengkapi',{p_id:k.id,p_kunci:k.k,p_pemilik:pem,p_wa:wa,p_kota:kota});S.daftar={toko:D.atur.toko,pem,wa,kota};go({sheet:'terdaftar'});cek()}
+ catch(e){toast('Gagal menyimpan, periksa internet')}};
+
+/* ---------- status & aktivasi ---------- */
+const pesanAktif=()=>`Halo Pratama Build, saya mau aktifkan Jaga Toko 1 bulan.\nToko: ${D.atur.toko||'-'}\nID toko: ${idPendek()}`;
+const linkAktif=()=>`https://wa.me/${WA_PBC}?text=${encodeURIComponent(pesanAktif())}`;
+function teksStatus(){if(!L||L.terdaftar==null)return{t:'Memeriksa status…',w:'#6F7480'};
+ if(habis())return{t:'Masa aktif habis',w:'#D7263D'};
+ if(aktif())return{t:'Aktif sampai '+tgl(L.aktif_sampai),w:'#1E9E5A'};
+ return{t:'Gratis · sisa '+sisaHari()+' hari',w:'#B98500'}}
+window.shAktivasi=function(){const s=teksStatus();
+ return `<div class="row"><div class="h1">Langganan Jaga Toko</div><button class="back" onclick="go({sheet:null})">Tutup</button></div>
+ <div class="card" style="margin-top:10px"><div class="b" style="color:${s.w};font-size:18px">${s.t}</div>
+ <div class="mut sm" style="margin-top:6px">Toko: ${esc(D.atur.toko||'-')} · ID ${idPendek()}</div>
+ ${habis()?'<div class="sm" style="margin-top:8px;line-height:1.5">Data toko tetap aman dan bisa dilihat. Kasir, absen, dan perubahan data dibuka lagi setelah aktivasi.</div>':''}</div>
+ <a class="btn" style="display:block;text-decoration:none;margin-top:12px;background:#25D366" href="${linkAktif()}" target="_blank" rel="noopener">Aktifkan 1 bulan lewat WhatsApp</a>
+ <button class="btn btn2" style="margin-top:8px" onclick="jtCekStatus()">Cek status</button>
+ <div class="mut sm" style="margin-top:10px;text-align:center;line-height:1.45">Setelah pembayaran dikonfirmasi, ketuk "Cek status".</div>`};
+window.jtCekStatus=async function(){const a=habis();await cek();toast(habis()?'Belum aktif':(a?'Jaga Toko aktif kembali':'Status diperbarui'));R()};
+
+function banner(){if(!L||L.terdaftar==null)return '';const h=sisaHari();
+ if(habis())return `<button onclick="go({sheet:'aktivasi'})" style="display:block;width:100%;text-align:left;border:0;border-radius:14px;padding:12px 14px;margin-top:10px;background:#fff;color:#D7263D;font-weight:800;font-size:14px">Masa aktif habis · hanya bisa lihat<div style="font-weight:600;font-size:12px;color:#6F7480;margin-top:2px">Ketuk untuk aktifkan lewat WhatsApp</div></button>`;
+ if(!aktif()||h<=7)return `<button onclick="go({sheet:'aktivasi'})" style="display:inline-flex;align-items:center;gap:6px;background:#FFC21A;color:#4A2E00;border:0;border-radius:20px;padding:4px 12px;font-size:11.5px;font-weight:800;margin-top:8px;margin-left:6px">${aktif()?'Langganan habis '+h+' hari lagi':'Gratis · sisa '+h+' hari'} · Aktifkan</button>`;
+ return ''}
+const VP=window.vPantau;window.vPantau=function(){return VP().replace('<div class="br-cari"',banner()+'<div class="br-cari"')};
+const VL=window.vLainnya;window.vLainnya=function(){return VL().replace(`<button onclick="go({tab:'atur'})">`,`<button onclick="go({sheet:'aktivasi'})">${ic('laporan' in IC?'laporan':'nota')}Langganan</button><button onclick="go({tab:'atur'})">`)};
+
+/* layar absen saat habis */
+const VSC=window.vScan;
+window.vScan=function(){if(!habis())return VSC();
+ return `<div class="hd"><div class="h1">${esc(D.atur.toko||'Jaga Toko')}</div><div class="mut sm">${esc(D.tanggal||'')}</div></div><div class="pad">
+ <div class="card" style="text-align:center;padding:26px 18px"><div style="font-size:44px">🔒</div><div class="h1" style="margin-top:8px">Masa aktif habis</div>
+ <div class="mut sm" style="margin-top:8px;line-height:1.5">Data toko tetap aman. Absen & kasir dibuka lagi setelah Jaga Toko diaktifkan.</div>
+ <a class="btn" style="display:block;text-decoration:none;margin-top:16px;background:#25D366" href="${linkAktif()}" target="_blank" rel="noopener">Aktifkan lewat WhatsApp</a>
+ <button class="btn btn2" style="margin-top:8px" onclick="jtCekStatus()">Cek status</button></div>
+ <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:16px"><button class="btn btn2" onclick="go({sheet:'pinPemilik',pin:''})">Masuk sebagai Pemilik (lihat data)</button></div></div>`};
+
+/* hanya bisa lihat: perubahan tidak disimpan */
+function tolak(){DB.get('data').then(d=>{if(d){Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,d)}R()}).catch(()=>R());toast('Masa aktif habis · data hanya bisa dilihat');setTimeout(()=>go({sheet:'aktivasi'}),600)}
+const SV=window.simpan;window.simpan=function(){if(habis()&&D.siap){tolak();return}SV()};
+const SN=window.simpanSekarang;window.simpanSekarang=function(){if(habis()&&D.siap){tolak();return Promise.resolve(false)}return SN()};
+const RR=window.R;window.R=function(k){if(habis()&&S.v=='staff'){S.v='scan';S.cart=[]}RR(k)};
+
+(function tunggu(){if(!SIAP||!JT_KUNCI())return setTimeout(tunggu,500);cek()})();
+setInterval(cek,10*60*1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!L||Date.now()-(L.cek||0)>60000))cek()});
+addEventListener('online',cek);
 })();
 
 </script>
