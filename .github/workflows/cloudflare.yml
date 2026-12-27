@@ -1,0 +1,48 @@
+name: Tayang ke Cloudflare Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: cloudflare
+  cancel-in-progress: false
+jobs:
+  tayang:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Siapkan isi website (tanpa folder .git/.github)
+        run: |
+          mkdir _site
+          rsync -a --exclude '.git' --exclude '.github' --exclude '_site' ./ _site/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Buat proyek bila belum ada
+        run: npx -y wrangler@3 pages project create pbc-sistem --production-branch=main 2>&1 | tail -5 || true
+      - name: Tayangkan
+        id: dep
+        run: |
+          set -o pipefail
+          npx -y wrangler@3 pages deploy _site --project-name=pbc-sistem --branch=main --commit-dirty=true 2>&1 | tee hasil.txt
+      - name: Catat hasil (tanpa rahasia)
+        if: always()
+        run: |
+          {
+            echo "waktu: $(date -u +%FT%TZ)"
+            echo "commit: $GITHUB_SHA"
+            echo "status: ${{ steps.dep.outcome }}"
+            grep -oE 'https://[a-z0-9.-]+\.pages\.dev' hasil.txt | sort -u || true
+            tail -15 hasil.txt 2>/dev/null | sed -E 's/[A-Za-z0-9_-]{35,}/[disembunyikan]/g'
+          } > status.txt
+          git config user.name "cf-bot"; git config user.email "cf-bot@users.noreply.github.com"
+          git fetch origin cf-status 2>/dev/null && git checkout cf-status 2>/dev/null || git checkout --orphan cf-status
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          cp status.txt /tmp/status.txt; find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp /tmp/status.txt status.txt; git add status.txt
+          git commit -m "status cloudflare" && git push origin cf-status
