@@ -35,6 +35,7 @@ jobs:
         run: |
           A="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/pbc-sistem/domains"
           curl -s -X POST "$A" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data '{"name":"sistem.pratamabuild.id"}' | jq -c '{tambah_ok:.success, pesan:[.errors[]?.message]}' > domain.txt || true
+          sleep 5
           curl -s "$A/sistem.pratamabuild.id" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" | jq -c '{status:.result.status, verifikasi:.result.verification_data, validasi:.result.validation_data}' >> domain.txt || true
       - name: Catat hasil (tanpa rahasia)
         if: always()
@@ -43,6 +44,8 @@ jobs:
             echo "waktu: $(date -u +%FT%TZ)"
             echo "commit: $GITHUB_SHA"
             cat domain.txt 2>/dev/null
+            echo "cek dari server GitHub:"
+            for u in / /jagatoko/ /tamu/ /jaga/; do echo "$u $(curl -s -o /dev/null -w '%{http_code}' https://sistem.pratamabuild.id$u) $(curl -sI https://sistem.pratamabuild.id$u | grep -i '^server' | tr -d '\r')"; done
             echo "status: ${{ steps.dep.outcome }}"
             echo "token terisi: $([ -n "$CLOUDFLARE_API_TOKEN" ] && echo YA || echo TIDAK)"
             echo "account id terisi: $([ -n "$CLOUDFLARE_ACCOUNT_ID" ] && echo YA || echo TIDAK)"
