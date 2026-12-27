@@ -35,7 +35,7 @@ jobs:
         run: |
           A="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/pbc-sistem/domains"
           curl -s -X POST "$A" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data '{"name":"sistem.pratamabuild.id"}' | jq -c '{tambah_ok:.success, pesan:[.errors[]?.message]}' > domain.txt || true
-          for n in 1 2 3 4 5 6 7 8 9 10 11 12; do
+          for n in 1; do
             curl -s -X PATCH "$A/sistem.pratamabuild.id" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" >/dev/null || true
             sleep 30
             st=$(curl -s "$A/sistem.pratamabuild.id" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" | jq -c '{status:.result.status, verifikasi:.result.verification_data, validasi:.result.validation_data}')
