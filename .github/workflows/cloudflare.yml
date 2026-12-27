@@ -41,8 +41,8 @@ jobs:
             tail -15 hasil.txt 2>/dev/null | sed -E 's/[A-Za-z0-9_-]{35,}/[disembunyikan]/g'
           } > status.txt
           git config user.name "cf-bot"; git config user.email "cf-bot@users.noreply.github.com"
-          git fetch origin cf-status 2>/dev/null && git checkout cf-status 2>/dev/null || git checkout --orphan cf-status
+          git checkout --orphan cfstat
           git rm -rf --cached . >/dev/null 2>&1 || true
-          cp status.txt /tmp/status.txt; find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp /tmp/status.txt status.txt; git add status.txt
-          git commit -m "status cloudflare" && git push origin cf-status
+          git add -f status.txt
+          git commit -m "status cloudflare"
+          git push -f origin HEAD:cf-status
