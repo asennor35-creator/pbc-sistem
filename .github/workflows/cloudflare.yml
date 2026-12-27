@@ -30,12 +30,19 @@ jobs:
         run: |
           set -o pipefail
           npx -y wrangler@3 pages deploy _site --project-name=pbc-sistem --branch=main --commit-dirty=true 2>&1 | tee hasil.txt
+      - name: Daftarkan domain sistem.pratamabuild.id
+        if: always()
+        run: |
+          A="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/pbc-sistem/domains"
+          curl -s -X POST "$A" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data '{"name":"sistem.pratamabuild.id"}' | jq -c '{tambah_ok:.success, pesan:[.errors[]?.message]}' > domain.txt || true
+          curl -s "$A/sistem.pratamabuild.id" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" | jq -c '{status:.result.status, verifikasi:.result.verification_data, validasi:.result.validation_data}' >> domain.txt || true
       - name: Catat hasil (tanpa rahasia)
         if: always()
         run: |
           {
             echo "waktu: $(date -u +%FT%TZ)"
             echo "commit: $GITHUB_SHA"
+            cat domain.txt 2>/dev/null
             echo "status: ${{ steps.dep.outcome }}"
             echo "token terisi: $([ -n "$CLOUDFLARE_API_TOKEN" ] && echo YA || echo TIDAK)"
             echo "account id terisi: $([ -n "$CLOUDFLARE_ACCOUNT_ID" ] && echo YA || echo TIDAK)"
