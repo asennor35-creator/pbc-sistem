@@ -37,6 +37,8 @@ jobs:
             echo "waktu: $(date -u +%FT%TZ)"
             echo "commit: $GITHUB_SHA"
             echo "status: ${{ steps.dep.outcome }}"
+            echo "token terisi: $([ -n "$CLOUDFLARE_API_TOKEN" ] && echo YA || echo TIDAK)"
+            echo "account id terisi: $([ -n "$CLOUDFLARE_ACCOUNT_ID" ] && echo YA || echo TIDAK)"
             grep -oE 'https://[a-z0-9.-]+\.pages\.dev' hasil.txt | sort -u || true
             tail -15 hasil.txt 2>/dev/null | sed -E 's/[A-Za-z0-9_-]{35,}/[disembunyikan]/g'
           } > status.txt
