@@ -736,9 +736,11 @@
     out.innerHTML = `<section class="card"><div class="num">HASIL</div><h2>Gambar kerja · ${fmt(C.R.W / 100)} × ${fmt(C.R.D / 100)} × ${fmt(C.R.H / 100)} m</h2>
       <p class="sub">${C.sy.nm} · ${C.t12} lembar gypsum 12 mm · ${C.t9} lembar gypsum 9 mm · ${C.cut.bars.length} ${C.sy.bar} rangka dinding</p>
       ${C.notes.length ? `<div class="prob"><b>Perlu dicek</b><span>${C.notes.map(esc).join('<br>')}</span></div>` : ''}
-      <button class="btn" id="kdPdf">Unduh PDF gambar kerja (A3)</button>
+      <h3>Animasi 3D tahapan pemasangan</h3><div id="kd3d"></div>
+      <button class="btn" id="kdPdf" style="margin-top:14px">Unduh PDF gambar kerja (A3)</button>
       ${pg.map((s, i) => `<h3>${names[i]}</h3><div class="svgbox" style="padding:0">${wrap(s).replace('width="420mm" height="297mm"', '')}</div>`).join('')}</section>`;
     $('kdPdf').onclick = () => pdf($('kdPdf'));
+    try { if (window.PBCKedap3D) window.PBCKedap3D.mount($('kd3d'), C, { sys: K.sys, top: K.top, finish: K.finish || 'putih', onFinish: f => { K.finish = f; save(); } }); } catch (e) { $('kd3d').innerHTML = '<p class="note">3D gagal dimuat: ' + esc(e.message || e) + '</p>'; }
   }
 
   async function svgToJpeg(svg, wpx) {
