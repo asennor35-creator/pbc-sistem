@@ -173,7 +173,7 @@
     };
   }
 
-  async function pdf(pg, btn) {
+  async function pdf(pg, btn, pref) {
     const t = btn.textContent; btn.textContent = 'Menyiapkan PDF…'; btn.disabled = true;
     const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;z-index:-1';
     host.innerHTML = `<style>${CSS}</style>` + pg.join(''); document.body.appendChild(host);
@@ -187,12 +187,149 @@
         const cv = await window.html2canvas(els[i], { scale: 2.4, backgroundColor: '#ffffff', useCORS: true });
         if (i) doc.addPage('a4', 'portrait'); doc.addImage(cv.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297);
       }
-      const nm = ((EN() ? 'PBC Quotation Soundproof Wall ' : 'PBC Penawaran Dinding Kedap Suara ') + (Q.nama || T('Klien', 'Client')) + (Q.lokasi ? ' ' + Q.lokasi.split(',')[0] : '')).replace(/[^\w\- ]+/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
+      const nm = ((pref || (EN() ? 'PBC Quotation Soundproof Wall ' : 'PBC Penawaran Dinding Kedap Suara ')) + (Q.nama || T('Klien', 'Client')) + (Q.lokasi ? ' ' + Q.lokasi.split(',')[0] : '')).replace(/[^\w\- ]+/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
       const blob = doc.output('blob');
       if (typeof window.saveFile === 'function') await window.saveFile(nm, blob); else doc.save(nm);
       const m = /PBC\/QTN\/(\d{4})\/(\d{3})/.exec(Q.no || ''); if (m) { Q.last = { mmyy: m[1], n: +m[2] }; save(); }
     } catch (e) { alert('PDF gagal dibuat: ' + (e && e.message || e)); }
     host.remove(); btn.textContent = t; btn.disabled = false;
+  }
+
+
+  // ================= PENAWARAN ACOUSTIC TREATMENT (wall panel, bass trap, plafon) =================
+  // Harga diambil dari toko PBC Acoustic (acoustic.pratamabuild.id, tabel ac_product_prices), baca-saja.
+  // Peta model aplikasi -> produk toko. pcs = jumlah keping toko per 1 unit di aplikasi.
+  const MAP = {
+    'p:kotak': { code: 'WP01', pcs: 1 }, 'p:lebar': { code: 'WP02', pcs: 1 }, 'p:hex': { code: 'WP03', pcs: 7, kp: ['heksagon', 'hexagons'] },
+    'p:slat': { code: 'WP05', pcs: 1 }, 'p:arch': { code: 'WP07', pcs: 1 }, 'p:diag': { code: 'WP08', pcs: 4, kp: ['strip', 'strips'] },
+    'p:tri': { code: 'WP12', pcs: 5, kp: ['segitiga', 'triangles'] }, 'p:tiles': { code: 'WP13', pcs: 9, kp: ['keping', 'tiles'] },
+    'p:head': { code: 'WP19', pcs: 1 }, 't:chunk': { code: 'BT01', pcs: 1 }
+  };
+  const SHOP0 = { WP01: 650000, WP02: 650000, WP03: 110000, WP05: 1020000, WP07: 1450000, WP08: 210000, WP12: 90000, WP13: 110000, WP19: 1950000, BT01: 1150000 };
+  let SHOP = Object.assign({}, SHOP0), SHOPSRC = 'cadangan';
+  const KT = 'pbcak_qtn_t';
+  let QT = { harga: {}, pasang: 0, mob: 700000, lama: '5–7' };
+  try { const v = JSON.parse(localStorage.getItem(KT) || 'null'); if (v) QT = Object.assign(QT, v); } catch (e) {}
+  const saveT = () => { try { localStorage.setItem(KT, JSON.stringify(QT)); } catch (e) {} };
+  async function loadShop() {
+    try {
+      const u = 'https://kgepjieyvqgpjvqebrgb.supabase.co/rest/v1/ac_products?select=code,ac_product_variants(ac_product_prices(price_idr,valid_to))&is_active=eq.true';
+      const r = await fetch(u, { headers: { apikey: 'sb_publishable_OQZdQV_QLozPk8aTDhvhkg_4IMOv7CE' } }); if (!r.ok) return;
+      (await r.json()).forEach(p => { const pr = p.ac_product_variants.flatMap(v => v.ac_product_prices).filter(x => !x.valid_to).map(x => x.price_idr); if (pr.length) SHOP[p.code] = Math.min(...pr); });
+      SHOPSRC = 'toko';
+    } catch (e) {}
+  }
+  const g = n => { try { return eval(n); } catch (e) { return undefined; } }; // global lexical dari index.html (RES, ALL, PM, TM, CM, USE, S, V3)
+  function tGroups(res) {
+    const PM = g('PM'), TM = g('TM'), CM = g('CM'), H = res.H || g('S').H, out = {};
+    res.items.forEach(it => {
+      let key, nm, spec;
+      if (it.t === 'panel' || it.t === 'diff') { const m = PM[it.m]; key = 'p:' + it.m + '|' + Math.round(it.w * 100) + '×' + Math.round(it.h * 100); nm = m; spec = `${Math.round(it.w * 100)} × ${Math.round(it.h * 100)} cm`; }
+      else if (it.t === 'trap') { key = 't:' + it.m; nm = TM[it.m]; spec = ''; }
+      else if (it.t === 'ceil') { key = 'c:' + it.m; nm = CM[it.m]; spec = it.m === 'cloud' ? '120 × 120 × 10 cm' : '120 × 60 × 5 cm'; }
+      else return;
+      (out[key] = out[key] || { key, base: key.split('|')[0], nm, spec, n: 0 }).n++;
+    });
+    return Object.values(out);
+  }
+  function unitPrice(base) {
+    if (QT.harga[base] != null && QT.harga[base] !== '') return +QT.harga[base];
+    const m = MAP[base]; return m && SHOP[m.code] ? SHOP[m.code] * m.pcs : 0;
+  }
+  function tPaket(res, kode, nama) {
+    const rows = tGroups(res).map(gp => {
+      const m = MAP[gp.base], nm = gp.nm ? gp.nm[EN() ? 'en' : 'id'] : gp.base;
+      const isi = m && m.kp ? T(` — 1 set = ${m.pcs} ${m.kp[0]}`, ` — 1 set = ${m.pcs} ${m.kp[1]}`) : '';
+      const kodeToko = m ? ` (${m.code})` : '';
+      const jenis = gp.base[0] === 't' ? 'Bass trap · ' : gp.base[0] === 'c' ? T('Plafon · ', 'Ceiling · ') : '';
+      return [`${jenis}${esc(nm)}${kodeToko}${gp.spec ? ', ' + gp.spec : ''}${isi}`, gp.n, T('unit', 'pcs'), unitPrice(gp.base), gp.base];
+    });
+    if (+QT.pasang) rows.push([T('Jasa pemasangan semua panel &amp; bass trap (rangka gantung, sekrup, perapian)', 'Installation of all panels &amp; bass traps (mounting, fixing, finishing)'), 1, 'ls', +QT.pasang, '']);
+    if (+QT.mob) rows.push([T('Mobilisasi, pengiriman ke lokasi, proteksi area &amp; pembersihan', 'Mobilisation, delivery to site, area protection &amp; cleaning'), 1, 'ls', +QT.mob, '']);
+    const tot = rows.reduce((a, r) => a + Math.round(r[1] * r[3]), 0);
+    return { kode, judul: nama, rows, tot, kurang: rows.filter(r => !r[3]).map(r => r[0]) };
+  }
+  function tPages(img3d) {
+    const S = g('S'), ALL = g('ALL'), USE = g('USE'), nama = esc(Q.nama || T('[Nama klien]', '[Client name]')), lok = esc(Q.lokasi || T('[Lokasi]', '[Location]')), no = esc(Q.no || nextNo());
+    const PK = [['hemat', T('PAKET HEMAT', 'BUDGET PACKAGE')], ['std', T('PAKET STANDAR', 'STANDARD PACKAGE')], ['max', T('PAKET MAKSIMAL', 'MAXIMUM PACKAGE')]]
+      .filter(([k]) => ALL && ALL[k]).map(([k, n], i) => Object.assign(tPaket(ALL[k], 'ABC'[i], n), { k, T1: ALL[k].T1 }));
+    const fungsi = USE && USE[S.use] ? USE[S.use][EN() ? 'en' : 'id'] : '';
+    const ukur = `${mt(S.W * 100)} × ${mt(S.D * 100)} m, ${T('tinggi', 'height')} ${mt(S.H * 100)} m`;
+    const d0 = new Date(), d1 = new Date(Date.now() + 14 * 864e5), N = 3;
+    const rt = P => P.T1 ? `${dec((P.T1[2] + P.T1[3]) / 2)} s` : '–';
+    const p1 = `<div class="qp">${head(T('ACOUSTIC TREATMENT (PANEL AKUSTIK)', 'ACOUSTIC TREATMENT'))}
+      <div class="pn"><div><h4>${T('DATA KLIEN', 'CLIENT')}</h4><small>${T('NAMA', 'NAME')}</small><p>${nama}</p><small>${T('PEKERJAAN', 'SCOPE')}</small><p>${T('Acoustic treatment', 'Acoustic treatment')} ${esc(fungsi).toLowerCase()}, ${ukur}</p><small>${T('LOKASI', 'LOCATION')}</small><p>${lok}</p></div>
+      <div><h4>${T('DETAIL DOKUMEN', 'DOCUMENT DETAILS')}</h4><small>${T('NO. PENAWARAN', 'QUOTATION NO.')}</small><p>${no}</p><small>${T('TANGGAL', 'DATE')}</small><p>${tgl(d0)}</p><small>${T('BERLAKU SAMPAI', 'VALID UNTIL')}</small><p>${tgl(d1)}</p></div></div>
+      <p style="margin:0 0 4px">${T('Dengan hormat, bersama ini kami sampaikan penawaran panel akustik untuk mengurangi gema dan menjernihkan suara di ruangan Anda. Jumlah dan posisi panel dihitung dari analisis akustik ruang PBC. Tersedia beberapa paket sesuai target hasil.',
+        'Thank you for the opportunity. Please find below our quotation for acoustic panels to reduce echo and make sound clearer in your room. The number and position of panels come from the PBC room acoustic analysis. Several packages are offered to match the result you want.')}</p>
+      ${PK.map(table).join('')}${foot(1, N)}</div>`;
+    const t3 = P => { const a = Math.round(P.tot * 0.5), b = Math.round(P.tot * 0.3); return [P.tot, a, b, P.tot - a - b]; };
+    const p2 = `<div class="qp">${head(`${no} · ${nama}`)}
+      <div class="g2"><div><h5>${T('GAMBAR 3D PENATAAN PANEL', '3D VIEW OF PANEL LAYOUT')}</h5>${img3d ? `<img src="${img3d}" style="width:100%;border:1px solid #d5dbe6;border-radius:5px">` : `<p>${T('(gambar 3D tidak tersedia)', '(3D view not available)')}</p>`}</div>
+      <div><h5>${T('DATA RUANG', 'ROOM DATA')}</h5><table><tr><td>${T('Fungsi ruang', 'Room use')}</td><td class="r">${esc(fungsi)}</td></tr><tr><td>${T('Ukuran dalam', 'Inside size')}</td><td class="r">${mt(S.W * 100)} × ${mt(S.D * 100)} m</td></tr><tr><td>${T('Tinggi plafon', 'Ceiling height')}</td><td class="r">${mt(S.H * 100)} m</td></tr>
+      ${PK.map(P => `<tr><td>${T('Waktu gema (RT60) setelah', 'Reverb time (RT60) after')} — ${P.kode}</td><td class="r">±${rt(P)}</td></tr>`).join('')}</table>
+      <p style="font-size:9.5px;color:#555">${T('Waktu gema adalah perkiraan dari analisis PBC, termasuk perabot umum sesuai fungsi ruang; diukur ulang setelah pemasangan.', 'Reverb times are estimates from the PBC analysis, including typical furniture for the room use; measured again after installation.')}</p></div></div>
+      <h5>${T('RINGKASAN PILIHAN &amp; TAHAP PEMBAYARAN', 'PACKAGE SUMMARY &amp; PAYMENT STAGES')}</h5><table><tr class="th"><td class="c">${T('Kode', 'Code')}</td><td>${T('Paket', 'Package')}</td><td class="r">${T('Total Harga', 'Total')}</td><td class="r">${T('Tahap', 'Stage')} 1 · 50%</td><td class="r">${T('Tahap', 'Stage')} 2 · 30%</td><td class="r">${T('Tahap', 'Stage')} 3 · 20%</td></tr>
+      ${PK.map(P => `<tr><td class="c">${P.kode}</td><td>${P.judul}</td>${t3(P).map(x => `<td class="r">${rp(x)}</td>`).join('')}</tr>`).join('')}</table>
+      <p style="margin-top:6px">${T('Pilih salah satu paket. Paket dengan lebih banyak panel menurunkan gema lebih banyak; paket yang kami sarankan ditandai saat survei sesuai kebutuhan ruang Anda.', 'Please choose one package. Packages with more panels reduce echo further; we will recommend the right one for your room during the survey.')}</p>${foot(2, N)}</div>`;
+    const rek = Q.rek ? T(`Transfer ke ${esc(Q.rek)}, atau QRIS PBC.`, `Bank transfer to ${esc(Q.rek)}, or PBC QRIS.`) : T('Transfer ke rekening PBC (dikirim bersama invoice), atau QRIS PBC.', 'Bank transfer to the PBC account (sent with the invoice), or PBC QRIS.');
+    const cat = EN() ? ['Panel prices follow the PBC Acoustic price list; panels are made to order in our workshop.', 'Fabric and wood colours are chosen by the client from the PBC samples before production.', 'Panel positions follow the 3D layout and are confirmed on site before installation.', 'Wall soundproofing (blocking sound to/from other rooms) is not included; acoustic panels reduce echo inside the room.', `Production and installation about ${esc(QT.lama || '5–7')} working days after the down payment.`]
+      : ['Harga panel mengikuti daftar harga PBC Acoustic; panel dibuat sesuai pesanan di workshop PBC.', 'Warna kain dan kayu dipilih klien dari contoh warna PBC sebelum produksi.', 'Posisi panel mengikuti gambar 3D dan dicek ulang di lokasi sebelum dipasang.', 'Kedap suara dinding (menahan suara keluar/masuk ruangan) tidak termasuk; panel akustik mengurangi gema di dalam ruangan.', `Produksi dan pemasangan ±${esc(QT.lama || '5–7')} hari kerja setelah uang muka diterima.`];
+    const bay = EN() ? ['Stage 1 · 50% down payment before production starts.', 'Stage 2 · 30% when the panels are finished and ready for delivery.', 'Stage 3 · 20% after installation and handover.', rek, 'Final price; PBC is not VAT-registered, so no VAT is charged.']
+      : ['Tahap 1 · 50% uang muka sebelum produksi dimulai.', 'Tahap 2 · 30% saat panel selesai diproduksi dan siap kirim.', 'Tahap 3 · 20% setelah terpasang dan serah terima.', rek, 'Harga final; PBC belum PKP sehingga tidak dikenakan PPN.'];
+    const li = a => `<ol>${a.map(x => `<li>${x}</li>`).join('')}</ol>`;
+    const p3 = `<div class="qp">${head(`${no} · ${nama}`)}
+      <div class="g2"><div><h5>${T('LINGKUP &amp; CATATAN', 'SCOPE &amp; NOTES')}</h5>${li(cat)}</div>
+      <div><h5>${T('PEMBAYARAN', 'PAYMENT')}</h5>${li(bay)}
+      <h5>${T('YANG PERLU DISIAPKAN KLIEN', 'CLIENT TO PROVIDE')}</h5>${li([T('Dinding siap dipasang (kering, tidak lembap), akses listrik untuk alat kerja.', 'Walls ready for mounting (dry, no damp) and a power supply for tools.')])}</div></div>
+      <div class="g2" style="margin-top:34px;text-align:center"><div><b>PRATAMA BUILD &amp; CONSTRUCTION</b><div style="height:110px;display:flex;align-items:center;justify-content:center">${Q.ttd ? `<img src="${Q.ttd}" style="max-height:105px;max-width:220px">` : ''}</div>Norasen – Managing Director</div>
+      <div><b>${T('DISETUJUI KLIEN', 'APPROVED BY CLIENT')}</b><div style="margin-top:4px">${T('Pilihan paket', 'Package chosen')}: ${PK.map(P => P.kode).join(' / ')} *</div><div style="height:88px"></div>${nama}</div></div>
+      <p style="font-size:8.5px;color:#666;margin-top:10px">* ${T('coret yang tidak dipilih', 'cross out the ones not chosen')}</p>${foot(3, N)}</div>`;
+    return { pg: [p1, p2, p3], PK };
+  }
+  async function grabV3() {
+    try { const V3 = g('V3'); if (V3 && V3.draw) V3.draw(); const cv = document.getElementById('v3'); return cv ? cv.toDataURL('image/jpeg', 0.9) : ''; } catch (e) { return ''; }
+  }
+  async function tCard() {
+    const out = $('out'), ALL = g('ALL'); if (!out || !ALL) return;
+    let box = $('qtnTCard'); if (box) box.remove();
+    box = document.createElement('section'); box.className = 'card'; box.id = 'qtnTCard';
+    if (!Q.no) Q.no = nextNo();
+    const bases = {}; ['hemat', 'std', 'max'].forEach(k => ALL[k] && tGroups(ALL[k]).forEach(gp => { bases[gp.base] = gp; }));
+    const hrg = Object.values(bases).map(gp => { const m = MAP[gp.base], v = unitPrice(gp.base), nm = gp.nm ? gp.nm.id : gp.base;
+      return `<div class="field"><label>${esc(nm)}${m ? ` · ${m.code}${m.pcs > 1 ? ` × ${m.pcs}` : ''}` : ' · <b style="color:#c62828">belum ada di toko — isi harga</b>'} (Rp/unit)</label><input data-th="${gp.base}" inputmode="numeric" value="${v || ''}" placeholder="0"></div>`; }).join('');
+    box.innerHTML = `<div class="num">PENAWARAN</div><h2>Penawaran otomatis</h2>
+      <p class="sub">Jumlah panel diambil dari hasil analisis di atas, untuk semua paket (Hemat, Standar, Maksimal). Harga dari toko PBC Acoustic${SHOPSRC === 'toko' ? '' : ' (data cadangan — toko tidak terjangkau)'}.</p>
+      <label>Bahasa penawaran</label><div class="chips" style="margin-bottom:10px">${[['id', 'Indonesia'], ['en', 'English']].map(([k, t]) => `<button class="chip seri ${(Q.lang || 'id') === k ? 'on' : ''}" data-tlang="${k}">${t}</button>`).join('')}</div>
+      <div class="field"><label>Nama klien</label><input id="tNama" value="${esc(Q.nama)}"></div>
+      <div class="field"><label>Lokasi</label><input id="tLok" value="${esc(Q.lokasi)}"></div>
+      <div class="grid3"><div class="field"><label>No. penawaran</label><input id="tNo" value="${esc(Q.no)}"></div><div class="field"><label>Lama kerja (hari)</label><input id="tLama" value="${esc(QT.lama)}"></div></div>
+      <details style="margin:8px 0" ${Object.values(bases).some(gp => !unitPrice(gp.base)) ? 'open' : ''}><summary><b>Harga per unit</b> (dari toko; bisa diubah, tersimpan di HP ini)</summary><div style="margin-top:8px">${hrg}
+        <div class="field"><label>Jasa pemasangan (Rp, total; kosongkan bila sudah termasuk harga panel)</label><input id="tPasang" inputmode="numeric" value="${+QT.pasang || ''}" placeholder="0"></div>
+        <div class="field"><label>Mobilisasi &amp; pengiriman (Rp)</label><input id="tMob" inputmode="numeric" value="${+QT.mob || ''}"></div>
+        <button class="btn ghost sm" id="tReset">Kembalikan harga toko</button></div></details>
+      <p class="note">Rekening &amp; tanda tangan memakai isian yang sama dengan penawaran kedap suara.</p>
+      <button class="btn" id="tLihat">Lihat penawaran</button><div id="tPrev" style="margin-top:12px"></div>`;
+    out.appendChild(box);
+    const num = v => { const n = parseInt(String(v).replace(/\D/g, ''), 10); return isFinite(n) ? n : 0; };
+    const read = () => {
+      Q.nama = $('tNama').value.trim(); Q.lokasi = $('tLok').value.trim(); Q.no = $('tNo').value.trim(); QT.lama = $('tLama').value.trim();
+      box.querySelectorAll('[data-th]').forEach(i => { const b = i.dataset.th, v = num(i.value), def = (MAP[b] && SHOP[MAP[b].code] ? SHOP[MAP[b].code] * MAP[b].pcs : 0); if (v && v !== def) QT.harga[b] = v; else delete QT.harga[b]; });
+      QT.pasang = num($('tPasang').value); QT.mob = num($('tMob').value); save(); saveT();
+    };
+    box.querySelectorAll('input').forEach(i => i.addEventListener('change', read));
+    $('tReset').onclick = () => { QT.harga = {}; saveT(); tCard(); };
+    box.querySelectorAll('[data-tlang]').forEach(b => b.onclick = () => { read(); Q.lang = b.dataset.tlang; save(); box.querySelectorAll('[data-tlang]').forEach(x => x.classList.toggle('on', x === b)); if ($('tPdf')) $('tLihat').click(); });
+    $('tLihat').onclick = async () => {
+      read(); const b = $('tLihat'); b.disabled = true; b.textContent = 'Menyiapkan…';
+      const { pg, PK } = tPages(await grabV3()), w = Math.min(760, box.clientWidth - 4), z = w / 794;
+      const kurang = [...new Set(PK.flatMap(P => P.kurang))];
+      $('tPrev').innerHTML = (kurang.length ? `<div class="prob"><b>Harga belum diisi</b><span>${kurang.join('<br>')}</span></div>` : '') + `<style>${CSS}</style>`
+        + pg.map(h => `<div style="width:${w}px;height:${Math.round(1123 * z)}px;overflow:hidden;margin-bottom:10px;box-shadow:0 1px 6px rgba(0,0,0,.18)"><div style="zoom:${z}">${h}</div></div>`).join('')
+        + `<button class="btn" id="tPdf">Unduh PDF penawaran</button>`;
+      b.disabled = false; b.textContent = 'Lihat penawaran (perbarui)';
+      $('tPdf').onclick = () => { if (kurang.length && !confirm('Masih ada harga yang kosong. Tetap unduh?')) return; pdf(pg, $('tPdf'), EN() ? 'PBC Quotation Acoustic Treatment ' : 'PBC Penawaran Acoustic Treatment '); };
+    };
   }
 
   // muncul setiap kali gambar kerja selesai dibuat
@@ -202,7 +339,9 @@
       if (out.querySelector('#qtnCard') || !out.querySelector('#kdPdf')) return;
       try { card(window.PBCKedap.compute()); } catch (e) { console.error(e); }
     }).observe(out, { childList: true });
+    const o2 = $('out');
+    if (o2) { loadShop(); new MutationObserver(() => { if (o2.querySelector('#qtnTCard') || !g('RES')) return; tCard(); }).observe(o2, { childList: true }); }
   }
-  window.PBCPenawaran = { pages, paket, q: () => Q };
+  window.PBCPenawaran = { pages, paket, q: () => Q, tPages, tGroups, shop: () => SHOP };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook); else hook();
 })();
