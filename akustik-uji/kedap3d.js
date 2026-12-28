@@ -172,6 +172,89 @@
     st.anim = t < 1;
   }
 
+  let LOGO_IMG = null;
+  function logoImg() {
+    if (LOGO_IMG) return Promise.resolve(LOGO_IMG);
+    return new Promise(ok => { const i = new Image(); i.onload = () => { LOGO_IMG = i; ok(i); }; i.onerror = () => ok(null); i.src = 'pbc-mark.png'; });
+  }
+  function wrapText(g, text, x, y, maxW, lh) {
+    const words = text.split(' '); let line = '';
+    words.forEach(w => { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { g.fillText(line, x, y); y += lh; line = w; } else line = t; });
+    if (line) g.fillText(line, x, y);
+  }
+  // rekam animasi semua tahap ke video (MP4 bila HP mendukung, selain itu WebM)
+  async function recordVideo(host, C, opt) {
+    const btn = host.querySelector('#k3vid'), info = host.querySelector('#k3vs');
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { info.textContent = 'HP/browser ini belum bisa merekam video. Coba di Chrome versi terbaru.'; return; }
+    if (st.rec) return;
+    const types = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    const mime = types.find(t => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } }) || '';
+    const ext = mime.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+    const logo = await logoImg();
+    const VW = 1080, VH = 1350, GH = 1080; // 4:5 untuk Instagram/WhatsApp
+    const out = document.createElement('canvas'); out.width = VW; out.height = VH; const g = out.getContext('2d');
+    const cv = st.ren.domElement, ren = st.ren, cam = st.cam;
+    const pr = ren.getPixelRatio(); ren.setPixelRatio(1); ren.setSize(VW, GH, false); cam.aspect = VW / GH; cam.updateProjectionMatrix();
+    st.rec = true; btn.disabled = true; const label0 = btn.textContent;
+    const stream = out.captureStream(30), chunks = [];
+    const mr = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 6e6 } : { videoBitsPerSecond: 6e6 });
+    mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    const done = new Promise(ok => { mr.onstop = ok; });
+    const R = C.R, az0 = st.az, el0 = st.el, rad0 = st.rad, step0 = st.step, all0 = st.all;
+    st.all = false; st.el = 0.55;
+    const STEP_MS = 2600, END_MS = 2600, N = STEPS.length, TOTAL = N * STEP_MS + END_MS;
+    const sizeTxt = `${String(R.W / 100).replace('.', ',')} × ${String(R.D / 100).replace('.', ',')} m · tinggi ${String(R.H / 100).replace('.', ',')} m`;
+    mr.start(500);
+    const t0 = performance.now();
+    await new Promise(fin => {
+      const frame = () => {
+        const t = performance.now() - t0;
+        if (t >= TOTAL) { fin(); return; }
+        const sIdx = Math.min(N - 1, Math.floor(t / STEP_MS));
+        st.step = sIdx; st.t0 = t0 + sIdx * STEP_MS;
+        st.az = az0 + (t / TOTAL - 0.5) * 0.9; // putar pelan
+        per(st); apply(st, performance.now()); ren.render(st.sc, cam);
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, VW, VH);
+        g.drawImage(cv, 0, 0, VW, GH);
+        // pita bawah
+        g.fillStyle = '#0d2259'; g.fillRect(0, GH, VW, VH - GH);
+        g.fillStyle = '#F2B705'; g.fillRect(0, GH, VW, 8);
+        const endT = t - N * STEP_MS;
+        g.fillStyle = '#ffffff'; g.textBaseline = 'alphabetic';
+        if (endT < 0) {
+          g.font = '600 30px Inter, Arial, sans-serif'; g.fillStyle = '#F2B705'; g.fillText(`TAHAP ${sIdx} / ${N - 1}`, 48, GH + 62);
+          g.fillStyle = '#ffffff'; g.font = '700 46px Inter, Arial, sans-serif'; g.fillText(STEPS[sIdx][0], 48, GH + 118);
+          g.font = '400 30px Inter, Arial, sans-serif'; g.fillStyle = '#dfe6fb'; wrapText(g, STEPS[sIdx][1], 48, GH + 166, VW - 96, 40);
+          // progres
+          g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(48, VH - 30, VW - 96, 8);
+          g.fillStyle = '#F2B705'; g.fillRect(48, VH - 30, (VW - 96) * Math.min(1, t / (N * STEP_MS)), 8);
+        } else {
+          g.font = '700 48px Inter, Arial, sans-serif'; g.fillText('Ruang kedap suara', 48, GH + 110);
+          g.font = '400 32px Inter, Arial, sans-serif'; g.fillStyle = '#dfe6fb'; g.fillText(sizeTxt, 48, GH + 160);
+          g.fillText('Konsultasi & survei gratis · WA 0857-4502-6574', 48, GH + 212);
+        }
+        // logo di pojok atas
+        g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(28, 28, 360, 96);
+        if (logo) g.drawImage(logo, 40, 38, 76, 76);
+        g.fillStyle = '#014AA1'; g.font = '700 30px Inter, Arial, sans-serif'; g.fillText('PRATAMA BUILD', 128, 72);
+        g.font = '600 22px Inter, Arial, sans-serif'; g.fillText('& CONSTRUCTION', 128, 102);
+        info.textContent = `Merekam video… ${Math.min(100, Math.round(t / TOTAL * 100))}% — jangan tutup layar`;
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+    mr.stop(); await done;
+    ren.setPixelRatio(pr); st.az = az0; st.el = el0; st.rad = rad0; st.all = all0; st.step = step0; st.t0 = 0; st.rec = false;
+    const w = cv.clientWidth, h = cv.clientHeight; if (w && h) { ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    per(st); apply(st, performance.now() + 1e6); ren.render(st.sc, cam);
+    const blob = new Blob(chunks, { type: mime || 'video/webm' });
+    const d = new Date(), tg = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const nm = `PBC-Animasi-Kedap-Suara-${String(R.W / 100).replace('.', ',')}x${String(R.D / 100).replace('.', ',')}-${tg}.${ext}`;
+    try { if (typeof window.saveFile === 'function') await window.saveFile(nm, blob); else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nm; a.click(); } info.textContent = `Video tersimpan: ${nm} (${(blob.size / 1048576).toFixed(1)} MB)`; }
+    catch (e) { info.textContent = 'Video gagal disimpan: ' + (e && e.message || e); }
+    btn.disabled = false; btn.textContent = label0;
+  }
+
   function mount(host, C, opt) {
     const T = window.THREE; if (!T) { host.innerHTML = '<p class="note">3D butuh internet untuk memuat mesin gambar.</p>'; return; }
     if (st) { try { st.ren.dispose(); } catch (e) {} cancelAnimationFrame(st.raf); clearInterval(st.play); }
@@ -184,6 +267,7 @@
       <div class="chips" style="margin-bottom:6px">
         <button class="chip ${opt.finish !== 'gelap' ? 'on' : ''}" data-fin="putih">Cat putih</button><button class="chip ${opt.finish === 'gelap' ? 'on' : ''}" data-fin="gelap">Cat gelap (studio)</button>
         <button class="chip" id="k3all">Tampilkan semua dinding</button><button class="chip" id="k3png">Unduh gambar 3D</button>
+      </div><button class="btn" id="k3vid" style="margin:4px 0 8px">Unduh video animasi</button><div id="k3vs" class="note" style="margin-bottom:6px"></div><div>
       </div><p class="note">Geser satu jari untuk memutar, cubit dua jari untuk zoom. Dinding dan plafon yang menghalangi pandangan otomatis disembunyikan.</p>`;
     const cv = host.querySelector('#k3cv');
     const ren = new T.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
@@ -209,6 +293,7 @@
     let dirty = true;
     const loop = now => {
       st.raf = requestAnimationFrame(loop);
+      if (st.rec) return;
       if (!dirty && !st.anim) return;
       resize(); per(st); apply(st, now); ren.render(sc, cam); dirty = false;
     };
@@ -223,6 +308,7 @@
     };
     host.querySelector('#k3all').onclick = e => { st.all = !st.all; e.target.classList.toggle('on', st.all); dirty = true; };
     host.querySelectorAll('[data-fin]').forEach(bt => bt.onclick = () => { opt.finish = bt.dataset.fin; if (opt.onFinish) opt.onFinish(opt.finish); mount(host, C, opt); });
+    host.querySelector('#k3vid').onclick = () => recordVideo(host, C, opt);
     host.querySelector('#k3png').onclick = async () => {
       per(st); apply(st, performance.now() + 1e6); ren.render(sc, cam);
       const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
