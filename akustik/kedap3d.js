@@ -153,12 +153,21 @@
     else { cl.normal.set(-vx, 0, -vz); cl.constant = vx * st.cx + vz * st.cz + Math.min(st.b.W, st.b.D) * 0.08; }
   }
 
+  function ghost(st, m, it) {
+    if (!m.userData.mat0) m.userData.mat0 = m.material;
+    const base = m.userData.mat0, key = base.uuid;
+    st.gh = st.gh || {};
+    if (!st.gh[key]) { const g = base.clone(); g.transparent = true; g.opacity = it.kind === 'brick' ? 0.12 : 0.28; g.depthWrite = false; st.gh[key] = g; }
+    return st.gh[key];
+  }
   function apply(st, now) {
     const t = (now - st.t0) / 650;
     st.b.items.forEach(it => {
       const m = it.mesh; let show = it.step <= st.step;
-      if (it.kind === 'brick' && it.wall && !st.vis[it.wall]) show = false;
-      if (it.kind === 'wl' && it.wall && !st.vis[it.wall]) show = false;
+      // dinding yang dekat kamera tetap tampil, tapi tembus pandang supaya isi ruang terlihat
+      const near = (it.kind === 'brick' || it.kind === 'wl') && it.wall && !st.vis[it.wall];
+      const want = near ? ghost(st, m, it) : (m.userData.mat0 || m.material);
+      if (m.material !== want) m.material = want;
       if (it.kind === 'roof') show = st.all;
 
       if (it.kompon && st.step >= 8) show = false;
@@ -266,9 +275,9 @@
       </div>
       <div class="chips" style="margin-bottom:6px">
         <button class="chip ${opt.finish !== 'gelap' ? 'on' : ''}" data-fin="putih">Cat putih</button><button class="chip ${opt.finish === 'gelap' ? 'on' : ''}" data-fin="gelap">Cat gelap (studio)</button>
-        <button class="chip" id="k3all">Tampilkan semua dinding</button><button class="chip" id="k3png">Unduh gambar 3D</button>
+        <button class="chip" id="k3all">Dinding depan padat</button><button class="chip" id="k3png">Unduh gambar 3D</button>
       </div><button class="btn" id="k3vid" style="margin:4px 0 8px">Unduh video animasi</button><div id="k3vs" class="note" style="margin-bottom:6px"></div><div>
-      </div><p class="note">Geser satu jari untuk memutar, cubit dua jari untuk zoom. Dinding dan plafon yang menghalangi pandangan otomatis disembunyikan.</p>`;
+      </div><p class="note">Geser satu jari untuk memutar, cubit dua jari untuk zoom. Dinding yang menghadap Bapak dibuat tembus pandang dan plafon dipotong setengah, supaya isi ruangan terlihat.</p>`;
     const cv = host.querySelector('#k3cv');
     const ren = new T.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
     ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); ren.localClippingEnabled = true;
@@ -332,6 +341,7 @@
     setStep(STEPS.length - 1); st.t0 = 0;
     st.raf = requestAnimationFrame(loop);
     window.addEventListener('resize', () => { dirty = true; });
+    try { new ResizeObserver(() => { dirty = true; }).observe(cv); } catch (e) {}
   }
   window.PBCKedap3D = { mount, STEPS, state: () => st };
 })();
