@@ -10,6 +10,7 @@
     ['gyp1', 'Gypsum akustik 12 mm lapis 1 + sealant', 'm²'], ['gyp2', 'Gypsum akustik 12 mm lapis 2', 'm²'], ['fin_std', 'Finishing standar (cat putih)', 'm²'], ['fin_prem', 'Finishing premium (Dulux/Jotun)', 'm²'], ['mob', 'Mobilisasi & pembersihan', 'ls']];
   let Q = { lang: 'id', nama: '', lokasi: '', no: '', lama: '7–9', rek: '', ttd: '', harga: Object.assign({}, HARGA0), last: { mmyy: '1226', n: 3 } };
   try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v) { Q = Object.assign(Q, v); Q.harga = Object.assign({}, HARGA0, v.harga || {}); } } catch (e) {}
+  Q.ttd = ''; // tanda tangan & stempel tidak dipakai — kolom dibiarkan untuk tanda tangan basah
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Q)); } catch (e) { alert('Penyimpanan HP penuh — tanda tangan mungkin terlalu besar.'); } };
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -142,11 +143,7 @@
       <div class="field"><label>Lokasi</label><input id="qLok" value="${esc(Q.lokasi)}" placeholder="mis. Kerobokan, Badung, Bali"></div>
       <div class="grid3"><div class="field"><label>No. penawaran</label><input id="qNo" value="${esc(Q.no)}"></div><div class="field"><label>Lama kerja (hari)</label><input id="qLama" value="${esc(Q.lama)}"></div></div>
       <details style="margin:8px 0"><summary><b>Harga satuan</b> (tersimpan di HP ini)</summary><div style="margin-top:8px">${hrg}<button class="btn ghost sm" id="qReset">Kembalikan harga awal</button></div></details>
-      <details style="margin:8px 0"><summary><b>Rekening &amp; tanda tangan</b> (sekali isi)</summary><div style="margin-top:8px">
-        <div class="field"><label>Rekening pembayaran (mis. BCA 123… a.n. Norasen)</label><input id="qRek" value="${esc(Q.rek)}"></div>
-        <label>Foto tanda tangan + stempel (PNG latar transparan lebih rapi)</label><input type="file" id="qTtd" accept="image/*">
-        ${Q.ttd ? `<div style="margin:6px 0"><img src="${Q.ttd}" style="max-height:70px"> <button class="btn ghost sm" id="qTtdDel">Hapus</button></div>` : '<p class="note">Kalau kosong, kolom tanda tangan dibiarkan untuk tanda tangan basah.</p>'}
-      </div></details>
+      <div class="field"><label>Rekening pembayaran (ketik sekali, tersimpan di HP ini)</label><input id="qRek" value="${esc(Q.rek)}" placeholder="mis. BCA 1234567890 a.n. Norasen"></div>
       <button class="btn" id="qLihat">Lihat penawaran</button><div id="qPrev" style="margin-top:12px"></div>`;
     out.appendChild(box);
     const read = () => {
@@ -157,12 +154,6 @@
     box.querySelectorAll('input:not([type=file])').forEach(i => i.addEventListener('change', read));
     box.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { read(); Q.lang = b.dataset.lang; save(); box.querySelectorAll('[data-lang]').forEach(x => x.classList.toggle('on', x === b)); if ($('qPdf')) $('qLihat').click(); });
     $('qReset').onclick = () => { Q.harga = Object.assign({}, HARGA0); save(); card(C); };
-    $('qTtd').onchange = e => {
-      const f = e.target.files[0]; if (!f) return; const img = new Image(), fr = new FileReader();
-      fr.onload = () => { img.onload = () => { const s = Math.min(1, 500 / img.width), cv = document.createElement('canvas'); cv.width = img.width * s; cv.height = img.height * s; cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); read(); Q.ttd = cv.toDataURL('image/png'); save(); card(C); }; img.src = fr.result; };
-      fr.readAsDataURL(f);
-    };
-    if ($('qTtdDel')) $('qTtdDel').onclick = () => { read(); Q.ttd = ''; save(); card(C); };
     $('qLihat').onclick = async () => {
       read(); const b = $('qLihat'); b.disabled = true; b.textContent = 'Menyiapkan…';
       const pg = pages(C, await grab3D()), w = Math.min(760, box.clientWidth - 4), z = w / 794;
@@ -244,7 +235,8 @@
       const jenis = gp.base[0] === 't' ? 'Bass trap · ' : gp.base[0] === 'c' ? T('Plafon · ', 'Ceiling · ') : '';
       return [`${jenis}${esc(nm)}${kodeToko}${gp.spec ? ', ' + gp.spec : ''}${isi}`, gp.n, T('unit', 'pcs'), unitPrice(gp.base), gp.base];
     });
-    if (+QT.pasang) rows.push([T('Jasa pemasangan semua panel &amp; bass trap (rangka gantung, sekrup, perapian)', 'Installation of all panels &amp; bass traps (mounting, fixing, finishing)'), 1, 'ls', +QT.pasang, '']);
+    const nUnit = rows.reduce((a, r) => a + r[1], 0);
+    if (+QT.pasang) rows.push([T('Jasa pemasangan panel, bass trap &amp; panel plafon (gantungan, sekrup, perapian)', 'Installation of panels, bass traps &amp; ceiling panels (mounting, fixing, finishing)'), nUnit, T('unit', 'pcs'), +QT.pasang, '']);
     if (+QT.mob) rows.push([T('Mobilisasi, pengiriman ke lokasi, proteksi area &amp; pembersihan', 'Mobilisation, delivery to site, area protection &amp; cleaning'), 1, 'ls', +QT.mob, '']);
     const tot = rows.reduce((a, r) => a + Math.round(r[1] * r[3]), 0);
     return { kode, judul: nama, rows, tot, kurang: rows.filter(r => !r[3]).map(r => r[0]) };
@@ -273,8 +265,9 @@
       ${PK.map(P => `<tr><td class="c">${P.kode}</td><td>${P.judul}</td>${t3(P).map(x => `<td class="r">${rp(x)}</td>`).join('')}</tr>`).join('')}</table>
       <p style="margin-top:6px">${T('Pilih salah satu paket. Paket dengan lebih banyak panel menurunkan gema lebih banyak; paket yang kami sarankan ditandai saat survei sesuai kebutuhan ruang Anda.', 'Please choose one package. Packages with more panels reduce echo further; we will recommend the right one for your room during the survey.')}</p>${foot(2, N)}</div>`;
     const rek = Q.rek ? T(`Transfer ke ${esc(Q.rek)}, atau QRIS PBC.`, `Bank transfer to ${esc(Q.rek)}, or PBC QRIS.`) : T('Transfer ke rekening PBC (dikirim bersama invoice), atau QRIS PBC.', 'Bank transfer to the PBC account (sent with the invoice), or PBC QRIS.');
-    const cat = EN() ? ['Panel prices follow the PBC Acoustic price list; panels are made to order in our workshop.', 'Fabric and wood colours are chosen by the client from the PBC samples before production.', 'Panel positions follow the 3D layout and are confirmed on site before installation.', 'Wall soundproofing (blocking sound to/from other rooms) is not included; acoustic panels reduce echo inside the room.', `Production and installation about ${esc(QT.lama || '5–7')} working days after the down payment.`]
-      : ['Harga panel mengikuti daftar harga PBC Acoustic; panel dibuat sesuai pesanan di workshop PBC.', 'Warna kain dan kayu dipilih klien dari contoh warna PBC sebelum produksi.', 'Posisi panel mengikuti gambar 3D dan dicek ulang di lokasi sebelum dipasang.', 'Kedap suara dinding (menahan suara keluar/masuk ruangan) tidak termasuk; panel akustik mengurangi gema di dalam ruangan.', `Produksi dan pemasangan ±${esc(QT.lama || '5–7')} hari kerja setelah uang muka diterima.`];
+    const noPasang = !(+QT.pasang);
+    const cat = EN() ? ['Panel prices follow the PBC Acoustic price list; panels are made to order in our workshop.' + (noPasang ? ' Installation is not included.' : ''), 'Fabric and wood colours are chosen by the client from the PBC samples before production.', 'Panel positions follow the 3D layout and are confirmed on site before installation.', 'Wall soundproofing (blocking sound to/from other rooms) is not included; acoustic panels reduce echo inside the room.', `Production and installation about ${esc(QT.lama || '5–7')} working days after the down payment.`]
+      : ['Harga panel mengikuti daftar harga PBC Acoustic; panel dibuat sesuai pesanan di workshop PBC.' + (noPasang ? ' Harga belum termasuk jasa pemasangan.' : ''), 'Warna kain dan kayu dipilih klien dari contoh warna PBC sebelum produksi.', 'Posisi panel mengikuti gambar 3D dan dicek ulang di lokasi sebelum dipasang.', 'Kedap suara dinding (menahan suara keluar/masuk ruangan) tidak termasuk; panel akustik mengurangi gema di dalam ruangan.', `Produksi dan pemasangan ±${esc(QT.lama || '5–7')} hari kerja setelah uang muka diterima.`];
     const bay = EN() ? ['Stage 1 · 50% down payment before production starts.', 'Stage 2 · 30% when the panels are finished and ready for delivery.', 'Stage 3 · 20% after installation and handover.', rek, 'Final price; PBC is not VAT-registered, so no VAT is charged.']
       : ['Tahap 1 · 50% uang muka sebelum produksi dimulai.', 'Tahap 2 · 30% saat panel selesai diproduksi dan siap kirim.', 'Tahap 3 · 20% setelah terpasang dan serah terima.', rek, 'Harga final; PBC belum PKP sehingga tidak dikenakan PPN.'];
     const li = a => `<ol>${a.map(x => `<li>${x}</li>`).join('')}</ol>`;
@@ -305,17 +298,17 @@
       <div class="field"><label>Lokasi</label><input id="tLok" value="${esc(Q.lokasi)}"></div>
       <div class="grid3"><div class="field"><label>No. penawaran</label><input id="tNo" value="${esc(Q.no)}"></div><div class="field"><label>Lama kerja (hari)</label><input id="tLama" value="${esc(QT.lama)}"></div></div>
       <details style="margin:8px 0" ${Object.values(bases).some(gp => !unitPrice(gp.base)) ? 'open' : ''}><summary><b>Harga per unit</b> (dari toko; bisa diubah, tersimpan di HP ini)</summary><div style="margin-top:8px">${hrg}
-        <div class="field"><label>Jasa pemasangan (Rp, total; kosongkan bila sudah termasuk harga panel)</label><input id="tPasang" inputmode="numeric" value="${+QT.pasang || ''}" placeholder="0"></div>
+        <div class="field"><label>Jasa pasang per unit (Rp) — dikali jumlah panel, bass trap &amp; plafon</label><input id="tPasang" inputmode="numeric" value="${+QT.pasang || ''}" placeholder="0"></div>
         <div class="field"><label>Mobilisasi &amp; pengiriman (Rp)</label><input id="tMob" inputmode="numeric" value="${+QT.mob || ''}"></div>
         <button class="btn ghost sm" id="tReset">Kembalikan harga toko</button></div></details>
-      <p class="note">Rekening &amp; tanda tangan memakai isian yang sama dengan penawaran kedap suara.</p>
+      <div class="field"><label>Rekening pembayaran (ketik sekali, tersimpan di HP ini)</label><input id="tRek" value="${esc(Q.rek)}" placeholder="mis. BCA 1234567890 a.n. Norasen"></div>
       <button class="btn" id="tLihat">Lihat penawaran</button><div id="tPrev" style="margin-top:12px"></div>`;
     out.appendChild(box);
     const num = v => { const n = parseInt(String(v).replace(/\D/g, ''), 10); return isFinite(n) ? n : 0; };
     const read = () => {
       Q.nama = $('tNama').value.trim(); Q.lokasi = $('tLok').value.trim(); Q.no = $('tNo').value.trim(); QT.lama = $('tLama').value.trim();
       box.querySelectorAll('[data-th]').forEach(i => { const b = i.dataset.th, v = num(i.value), def = (MAP[b] && SHOP[MAP[b].code] ? SHOP[MAP[b].code] * MAP[b].pcs : 0); if (v && v !== def) QT.harga[b] = v; else delete QT.harga[b]; });
-      QT.pasang = num($('tPasang').value); QT.mob = num($('tMob').value); save(); saveT();
+      Q.rek = $('tRek').value.trim(); QT.pasang = num($('tPasang').value); QT.mob = num($('tMob').value); save(); saveT();
     };
     box.querySelectorAll('input').forEach(i => i.addEventListener('change', read));
     $('tReset').onclick = () => { QT.harga = {}; saveT(); tCard(); };
