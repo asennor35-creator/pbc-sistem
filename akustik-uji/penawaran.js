@@ -8,39 +8,43 @@
   const HARGA0 = { rangka_kayu: 570000, rangka_kanalc: 410000, rw_kayu: 500000, rw_kanalc: 480000, gyp1: 290000, gyp2: 160000, fin_std: 155000, fin_prem: 170000, mob: 700000 };
   const HLAB = [['rangka_kayu', 'Rangka kayu 5/10', 'm²'], ['rangka_kanalc', 'Rangka kanal C75', 'm²'], ['rw_kayu', 'Rockwool 2 × 50 mm (rangka kayu)', 'm²'], ['rw_kanalc', 'Rockwool 50 + 25 mm (kanal C)', 'm²'],
     ['gyp1', 'Gypsum akustik 12 mm lapis 1 + sealant', 'm²'], ['gyp2', 'Gypsum akustik 12 mm lapis 2', 'm²'], ['fin_std', 'Finishing standar (cat putih)', 'm²'], ['fin_prem', 'Finishing premium (Dulux/Jotun)', 'm²'], ['mob', 'Mobilisasi & pembersihan', 'ls']];
-  let Q = { nama: '', lokasi: '', no: '', lama: '7–9', rek: '', ttd: '', harga: Object.assign({}, HARGA0), last: { mmyy: '1226', n: 3 } };
+  let Q = { lang: 'id', nama: '', lokasi: '', no: '', lama: '7–9', rek: '', ttd: '', harga: Object.assign({}, HARGA0), last: { mmyy: '1226', n: 3 } };
   try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v) { Q = Object.assign(Q, v); Q.harga = Object.assign({}, HARGA0, v.harga || {}); } } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Q)); } catch (e) { alert('Penyimpanan HP penuh — tanda tangan mungkin terlalu besar.'); } };
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-  const rp = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
-  const dec = (v, n = 2) => { const s = (Math.round(v * 10 ** n) / 10 ** n).toFixed(n).replace(/0+$/, '').replace(/\.$/, ''); return s.replace('.', ','); };
-  const m2 = v => dec(v / 100, 2), mt = v => (v / 100).toFixed(2).replace('.', ',');
+  const EN = () => Q.lang === 'en', T = (id, en) => EN() ? en : id;
+  const rp = v => EN() ? 'IDR ' + Math.round(v).toLocaleString('en-US') : 'Rp ' + Math.round(v).toLocaleString('id-ID');
+  const dp = s => EN() ? s : s.replace('.', ',');
+  const dec = (v, n = 2) => dp((Math.round(v * 10 ** n) / 10 ** n).toFixed(n).replace(/0+$/, '').replace(/\.$/, ''));
+  const m2 = v => dec(v / 100, 2), mt = v => dp((v / 100).toFixed(2));
   const BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-  const tgl = d => `${d.getDate()} ${BLN[d.getMonth()]} ${d.getFullYear()}`;
+  const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const tgl = d => EN() ? `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}` : `${d.getDate()} ${BLN[d.getMonth()]} ${d.getFullYear()}`;
   const mmyy = () => { const d = new Date(); return String(d.getMonth() + 1).padStart(2, '0') + String(d.getFullYear()).slice(2); };
   const nextNo = () => { const m = mmyy(), n = Q.last && Q.last.mmyy === m ? Q.last.n + 1 : 1; return `PBC/QTN/${m}/${String(n).padStart(3, '0')}`; };
-  const WNM = { A: 'depan', B: 'kanan', C: 'belakang', D: 'kiri' };
+  const WNM = { A: 'depan', B: 'kanan', C: 'belakang', D: 'kiri' }, WEN = { A: 'front', B: 'right', C: 'back', D: 'left' };
+  const wn = k => T(WNM[k], WEN[k]);
 
   // ---------- isi penawaran dari hasil hitung gambar kerja ----------
   function paket(C, prem) {
     const H = Q.harga, kayu = (C.sy.SD === 10), vol = Math.round(C.area / 100) / 100, lok = (Q.lokasi || 'lokasi').split(',')[0].trim();
     const rows = [
-      kayu ? ['Rangka kayu 5/10 cm (kayu kering, diberi anti rayap), jarak tiang 60 cm, nogging tiap 120 cm. Rangka berdiri sendiri, diberi celah 2–3 cm dari dinding lama (tidak menempel)', vol, 'm²', H.rangka_kayu]
-        : ['Rangka baja ringan kanal C75 tebal 0,75 mm, jarak tiang 60 cm, nogging tiap 120 cm, rangka berdiri sendiri dengan celah 2–3 cm dari dinding lama', vol, 'm²', H.rangka_kanalc],
-      kayu ? ['Rockwool density 60 kg/m³, 2 lapis × 50 mm (total 10 cm), diisi penuh di antara rangka', vol, 'm²', H.rw_kayu]
-        : ['Rockwool density 60 kg/m³, 50 mm + 25 mm (total 7,5 cm), diisi penuh di antara rangka', vol, 'm²', H.rw_kanalc]];
+      kayu ? [T('Rangka kayu 5/10 cm (kayu kering, diberi anti rayap), jarak tiang 60 cm, nogging tiap 120 cm. Rangka berdiri sendiri, diberi celah 2–3 cm dari dinding lama (tidak menempel)', 'Timber frame 5/10 cm (kiln-dried, termite treated), studs at 60 cm centres, noggings every 120 cm. Free-standing frame with a 2–3 cm gap from the existing wall (not touching)'), vol, 'm²', H.rangka_kayu]
+        : [T('Rangka baja ringan kanal C75 tebal 0,75 mm, jarak tiang 60 cm, nogging tiap 120 cm, rangka berdiri sendiri dengan celah 2–3 cm dari dinding lama', 'Light steel C75 stud frame, 0.75 mm thick, studs at 60 cm centres, noggings every 120 cm, free-standing with a 2–3 cm gap from the existing wall'), vol, 'm²', H.rangka_kanalc],
+      kayu ? [T('Rockwool density 60 kg/m³, 2 lapis × 50 mm (total 10 cm), diisi penuh di antara rangka', 'Rockwool 60 kg/m³, 2 layers × 50 mm (10 cm total), fully filling the frame cavities'), vol, 'm²', H.rw_kayu]
+        : [T('Rockwool density 60 kg/m³, 50 mm + 25 mm (total 7,5 cm), diisi penuh di antara rangka', 'Rockwool 60 kg/m³, 50 mm + 25 mm (7.5 cm total), fully filling the frame cavities'), vol, 'm²', H.rw_kanalc]];
     if (prem) {
-      rows.push(['Gypsum akustik Jayaboard SoundStop 12 mm lapis 1', vol, 'm²', H.gyp1]);
-      rows.push(['Gypsum akustik Jayaboard SoundStop 12 mm lapis 2, sambungan dipasang selang-seling dengan lapis 1, sealant akustik di seluruh pinggiran kedua lapis', vol, 'm²', H.gyp2]);
-      rows.push(['Finishing premium: kompon + tape, cat dasar (sealer), cat Dulux/Jotun premium 2 lapis (warna bebas)', vol, 'm²', H.fin_prem]);
+      rows.push([T('Gypsum akustik Jayaboard SoundStop 12 mm lapis 1', 'Jayaboard SoundStop 12 mm acoustic gypsum, layer 1'), vol, 'm²', H.gyp1]);
+      rows.push([T('Gypsum akustik Jayaboard SoundStop 12 mm lapis 2, sambungan dipasang selang-seling dengan lapis 1, sealant akustik di seluruh pinggiran kedua lapis', 'Jayaboard SoundStop 12 mm acoustic gypsum, layer 2, joints staggered from layer 1, acoustic sealant around all edges of both layers'), vol, 'm²', H.gyp2]);
+      rows.push([T('Finishing premium: kompon + tape, cat dasar (sealer), cat Dulux/Jotun premium 2 lapis (warna bebas)', 'Premium finish: jointing compound + tape, sealer, 2 coats of Dulux/Jotun premium paint (any colour)'), vol, 'm²', H.fin_prem]);
     } else {
-      rows.push(['Gypsum akustik Jayaboard SoundStop 12 mm 1 lapis + sealant di seluruh pinggiran', vol, 'm²', H.gyp1]);
-      rows.push(['Finishing: kompon + tape di sambungan, cat dasar (sealer), cat dinding 2 lapis warna putih', vol, 'm²', H.fin_std]);
+      rows.push([T('Gypsum akustik Jayaboard SoundStop 12 mm 1 lapis + sealant di seluruh pinggiran', 'Jayaboard SoundStop 12 mm acoustic gypsum, 1 layer + sealant around all edges'), vol, 'm²', H.gyp1]);
+      rows.push([T('Finishing: kompon + tape di sambungan, cat dasar (sealer), cat dinding 2 lapis warna putih', 'Finish: jointing compound + tape, sealer, 2 coats of white wall paint'), vol, 'm²', H.fin_std]);
     }
-    rows.push([`Mobilisasi, angkut material ke ${esc(lok)}, proteksi area &amp; pembersihan setelah selesai`, 1, 'ls', H.mob]);
+    rows.push([T(`Mobilisasi, angkut material ke ${esc(lok)}, proteksi area &amp; pembersihan setelah selesai`, `Mobilisation, material delivery to ${esc(lok)}, area protection &amp; cleaning after completion`), 1, 'ls', H.mob]);
     const tot = rows.reduce((a, r) => a + Math.round(r[1] * r[3]), 0);
-    return { kode: prem ? 'B' : 'A', judul: `PAKET ${prem ? 'PREMIUM' : 'STANDAR'} – RANGKA ${kayu ? 'KAYU' : 'KANAL C'}`, rows, tot, kayu };
+    return { kode: prem ? 'B' : 'A', judul: T(`PAKET ${prem ? 'PREMIUM' : 'STANDAR'} – RANGKA ${kayu ? 'KAYU' : 'KANAL C'}`, `${prem ? 'PREMIUM' : 'STANDARD'} PACKAGE – ${kayu ? 'TIMBER' : 'C-STUD'} FRAME`), rows, tot, kayu };
   }
 
   const CSS = `.qp{width:794px;height:1123px;position:relative;padding:44px 48px 60px;box-sizing:border-box;background:#fff;color:#1a1a1a;font-family:Inter,'DejaVu Sans',Arial,sans-serif;font-size:10.5px;line-height:1.38;overflow:hidden}
@@ -55,49 +59,60 @@
 .qp .yl{height:3px;background:#F2B705;width:60px;margin-top:3px}`;
 
   function head(sub) {
-    return `<div class="hd"><img src="pbc-mark.png"><div><b>PRATAMA BUILD &amp; CONSTRUCTION</b><div class="s">BUILD · INTERIOR · ACOUSTIC</div><div style="font-size:8px">WA +62 857-4502-6574 · pratamabuild.id<br>Banjar Anyar, Kediri, Tabanan, Bali</div></div><div class="r"><b>PENAWARAN HARGA</b><div class="yl" style="margin-left:auto"></div><span>${sub}</span></div></div>`;
+    return `<div class="hd"><img src="pbc-mark.png"><div><b>PRATAMA BUILD &amp; CONSTRUCTION</b><div class="s">BUILD · INTERIOR · ACOUSTIC</div><div style="font-size:8px">WA +62 857-4502-6574 · pratamabuild.id<br>Banjar Anyar, Kediri, Tabanan, Bali</div></div><div class="r"><b>${T('PENAWARAN HARGA', 'QUOTATION')}</b><div class="yl" style="margin-left:auto"></div><span>${sub}</span></div></div>`;
   }
-  const foot = (n, N) => `<div class="ft"><span>Pratama Build &amp; Construction · WA +62 857-4502-6574 · pratamabuild.id</span><span>Halaman ${n} dari ${N}</span></div>`;
+  const foot = (n, N) => `<div class="ft"><span>Pratama Build &amp; Construction · WA +62 857-4502-6574 · pratamabuild.id</span><span>${T('Halaman', 'Page')} ${n} ${T('dari', 'of')} ${N}</span></div>`;
   function table(P) {
-    let h = `<table><tr class="th"><td class="c">No</td><td>Uraian Pekerjaan</td><td class="c">Volume</td><td class="c">Sat.</td><td class="r">Harga Satuan</td><td class="r">Jumlah</td></tr><tr class="sec"><td class="c">${P.kode}</td><td colspan="5">${P.judul}</td></tr>`;
+    let h = `<table><tr class="th"><td class="c">No</td><td>${T('Uraian Pekerjaan', 'Description')}</td><td class="c">${T('Volume', 'Qty')}</td><td class="c">${T('Sat.', 'Unit')}</td><td class="r">${T('Harga Satuan', 'Unit Rate')}</td><td class="r">${T('Jumlah', 'Amount')}</td></tr><tr class="sec"><td class="c">${P.kode}</td><td colspan="5">${P.judul}</td></tr>`;
     P.rows.forEach((r, i) => { h += `<tr><td class="c">${P.kode}${i + 1}</td><td>${r[0]}</td><td class="c">${dec(r[1])}</td><td class="c">${r[2]}</td><td class="r">${rp(r[3])}</td><td class="r">${rp(Math.round(r[1] * r[3]))}</td></tr>`; });
     return h + `<tr class="tot"><td colspan="5">TOTAL ${P.judul}</td><td class="r">${rp(P.tot)}</td></tr></table>`;
   }
 
   function pages(C, img3d) {
     const R = C.R, WS = C.act.map(k => C.W8[k].w), ops = WS.flatMap(w => w.ops), nd = ops.filter(o => o.t === 'door').length, nj = ops.length - nd;
-    const kotor = WS.reduce((a, w) => a + w.len * R.H, 0), nama = esc(Q.nama || '[Nama klien]'), lok = esc(Q.lokasi || '[Lokasi]'), no = esc(Q.no || nextNo());
+    const kotor = WS.reduce((a, w) => a + w.len * R.H, 0), nama = esc(Q.nama || T('[Nama klien]', '[Client name]')), lok = esc(Q.lokasi || T('[Lokasi]', '[Location]')), no = esc(Q.no || nextNo());
     const A = paket(C, false), B = paket(C, true), d0 = new Date(), d1 = new Date(Date.now() + 14 * 864e5);
     const tebal = Math.round(2.5 + C.sy.SD + C.gy.a + C.gy.b);
-    const ukur = C.act.length === 1 ? `tinggi ${mt(R.H)} m × lebar ${mt(WS[0].len)} m` : `${C.act.map(k => `${k} ${mt(C.W8[k].w.len)} m`).join(' + ')}, tinggi ${mt(R.H)} m`;
-    const bukaan = ops.length ? `, dikurangi ${[nd ? nd + ' pintu' : '', nj ? nj + ' jendela' : ''].filter(Boolean).join(' &amp; ')} → luas bersih ${m2(C.area / 100)} m²` : '';
-    const kerja = `Dinding kedap suara ${C.act.length} bidang, ${ukur} = ${m2(kotor / 100)} m²${bukaan}`;
+    const ukur = C.act.length === 1 ? T(`tinggi ${mt(R.H)} m × lebar ${mt(WS[0].len)} m`, `${mt(R.H)} m high × ${mt(WS[0].len)} m wide`)
+      : `${C.act.map(k => `${k} ${mt(C.W8[k].w.len)} m`).join(' + ')}, ${T('tinggi', 'height')} ${mt(R.H)} m`;
+    const bk = [nd ? nd + T(' pintu', nd > 1 ? ' doors' : ' door') : '', nj ? nj + T(' jendela', nj > 1 ? ' windows' : ' window') : ''].filter(Boolean).join(' &amp; ');
+    const bukaan = ops.length ? T(`, dikurangi ${bk} → luas bersih ${m2(C.area / 100)} m²`, `, less ${bk} → net area ${m2(C.area / 100)} m²`) : '';
+    const kerja = T(`Dinding kedap suara ${C.act.length} bidang, ${ukur} = ${m2(kotor / 100)} m²`, `Soundproof wall, ${C.act.length} ${C.act.length > 1 ? 'walls' : 'wall'}, ${ukur} = ${m2(kotor / 100)} m²`) + bukaan;
     const N = 3;
-    const p1 = `<div class="qp">${head('DINDING KEDAP SUARA (SOUNDPROOFING)')}
-      <div class="pn"><div><h4>DATA KLIEN</h4><small>NAMA</small><p>${nama}</p><small>PEKERJAAN</small><p>${kerja}</p><small>LOKASI</small><p>${lok}</p></div>
-      <div><h4>DETAIL DOKUMEN</h4><small>NO. PENAWARAN</small><p>${no}</p><small>TANGGAL</small><p>${tgl(d0)}</p><small>BERLAKU SAMPAI</small><p>${tgl(d1)}</p></div></div>
-      <p style="margin:0 0 4px">Dengan hormat, bersama ini kami sampaikan penawaran harga pekerjaan dinding kedap suara, sudah termasuk material dan jasa pasang. Tersedia dua pilihan paket yang dibedakan oleh lapisan gypsum dan kualitas finishing.</p>
+    const p1 = `<div class="qp">${head(T('DINDING KEDAP SUARA (SOUNDPROOFING)', 'SOUNDPROOF WALL'))}
+      <div class="pn"><div><h4>${T('DATA KLIEN', 'CLIENT')}</h4><small>${T('NAMA', 'NAME')}</small><p>${nama}</p><small>${T('PEKERJAAN', 'SCOPE')}</small><p>${kerja}</p><small>${T('LOKASI', 'LOCATION')}</small><p>${lok}</p></div>
+      <div><h4>${T('DETAIL DOKUMEN', 'DOCUMENT DETAILS')}</h4><small>${T('NO. PENAWARAN', 'QUOTATION NO.')}</small><p>${no}</p><small>${T('TANGGAL', 'DATE')}</small><p>${tgl(d0)}</p><small>${T('BERLAKU SAMPAI', 'VALID UNTIL')}</small><p>${tgl(d1)}</p></div></div>
+      <p style="margin:0 0 4px">${T('Dengan hormat, bersama ini kami sampaikan penawaran harga pekerjaan dinding kedap suara, sudah termasuk material dan jasa pasang. Tersedia dua pilihan paket yang dibedakan oleh lapisan gypsum dan kualitas finishing.',
+        'Thank you for the opportunity. Please find below our quotation for the soundproof wall works, including materials and installation. Two packages are offered; they differ in the gypsum layers and the finishing quality.')}</p>
       ${table(A)}${table(B)}${foot(1, N)}</div>`;
     const t = P => { const a = Math.round(P.tot * 0.5), b = Math.round(P.tot * 0.3); return [P.tot, a, b, P.tot - a - b]; };
-    const rk = P => { const v = t(P); return `<tr><td class="c">${P.kode}</td><td>${P.kode === 'A' ? 'Paket Standar' : 'Paket Premium'}</td><td>${A.kayu ? 'Kayu + rockwool 10 cm' : 'Kanal C75 + rockwool 7,5 cm'}</td>${v.map(x => `<td class="r">${rp(x)}</td>`).join('')}</tr>`; };
-    const dataUkur = WS.map(w => `<tr><td>Dinding ${w.key} (${WNM[w.key]})</td><td class="r">${mt(w.len)} × ${mt(R.H)} m</td></tr>`).join('')
-      + (ops.length ? ops.map(o => `<tr><td>${o.t === 'door' ? 'Pintu' : 'Jendela'}</td><td class="r">${mt(o.u1 - o.u0)} × ${mt(o.top - o.sill)} m</td></tr>`).join('') : '<tr><td>Pintu / jendela</td><td class="r">tidak ada (dinding penuh)</td></tr>')
-      + `<tr><td><b>Luas bersih</b></td><td class="r"><b>${m2(C.area / 100)} m²</b></td></tr><tr><td>Ruangan berkurang</td><td class="r">±${tebal} cm</td></tr>`;
+    const rk = P => { const v = t(P); return `<tr><td class="c">${P.kode}</td><td>${P.kode === 'A' ? T('Paket Standar', 'Standard Package') : T('Paket Premium', 'Premium Package')}</td><td>${A.kayu ? T('Kayu + rockwool 10 cm', 'Timber + 10 cm rockwool') : T('Kanal C75 + rockwool 7,5 cm', 'C75 stud + 7.5 cm rockwool')}</td>${v.map(x => `<td class="r">${rp(x)}</td>`).join('')}</tr>`; };
+    const dataUkur = WS.map(w => `<tr><td>${T('Dinding', 'Wall')} ${w.key} (${wn(w.key)})</td><td class="r">${mt(w.len)} × ${mt(R.H)} m</td></tr>`).join('')
+      + (ops.length ? ops.map(o => `<tr><td>${o.t === 'door' ? T('Pintu', 'Door') : T('Jendela', 'Window')}</td><td class="r">${mt(o.u1 - o.u0)} × ${mt(o.top - o.sill)} m</td></tr>`).join('') : `<tr><td>${T('Pintu / jendela', 'Doors / windows')}</td><td class="r">${T('tidak ada (dinding penuh)', 'none (full wall)')}</td></tr>`)
+      + `<tr><td><b>${T('Luas bersih', 'Net area')}</b></td><td class="r"><b>${m2(C.area / 100)} m²</b></td></tr><tr><td>${T('Ruangan berkurang', 'Room depth lost')}</td><td class="r">±${tebal} cm</td></tr>`;
+    const sus = EN() ? ['Existing wall (brick) — not demolished', 'Gap 2.5 cm — frame does not touch the wall', 'Free-standing frame + rockwool, rubber isolation at top &amp; bottom', '12 mm acoustic gypsum (Standard 1 layer, Premium 2 layers) + sealant on all edges', 'Jointing compound, sealer, finish paint']
+      : ['Dinding lama (bata) — tidak dibongkar', 'Celah 2,5 cm — rangka tidak menempel', 'Rangka berdiri sendiri + rockwool, tumpuan atas &amp; bawah diberi karet peredam', 'Gypsum akustik 12 mm (Standar 1 lapis, Premium 2 lapis) + sealant di semua pinggiran', 'Kompon, sealer, cat finish'];
     const p2 = `<div class="qp">${head(`${no} · ${nama}`)}
-      <div class="g2"><div><h5>GAMBAR 3D PEKERJAAN</h5>${img3d ? `<img src="${img3d}" style="width:100%;border:1px solid #d5dbe6;border-radius:5px">` : '<p>(gambar 3D tidak tersedia)</p>'}</div>
-      <div><h5>SUSUNAN DINDING (dari luar ke dalam)</h5><ol><li>Dinding lama (bata) — tidak dibongkar</li><li>Celah 2,5 cm — rangka tidak menempel</li><li>Rangka berdiri sendiri + rockwool, tumpuan atas &amp; bawah diberi karet peredam</li><li>Gypsum akustik 12 mm (Standar 1 lapis, Premium 2 lapis) + sealant di semua pinggiran</li><li>Kompon, sealer, cat finish</li></ol>
-      <h5>DATA UKUR</h5><table>${dataUkur}</table></div></div>
-      <h5>RINGKASAN PILIHAN &amp; TAHAP PEMBAYARAN</h5><table><tr class="th"><td class="c">Kode</td><td>Paket</td><td>Rangka</td><td class="r">Total Harga</td><td class="r">Tahap 1 · 50%</td><td class="r">Tahap 2 · 30%</td><td class="r">Tahap 3 · 20%</td></tr>${rk(A)}${rk(B)}</table>
-      <p style="margin-top:6px">Pilih salah satu paket. Paket Premium meredam suara lebih baik karena memakai gypsum akustik 12 mm dua lapis (lebih berat dan rapat) dengan sambungan selang-seling, sehingga celah suara tertutup rapat. Paket Premium kami sarankan untuk studio musik, home theater, atau kamar yang bersebelahan dengan sumber bising.</p>${foot(2, N)}</div>`;
-    const rek = Q.rek ? `Transfer ke ${esc(Q.rek)}, atau QRIS PBC.` : 'Transfer ke rekening PBC (dikirim bersama invoice), atau QRIS PBC.';
+      <div class="g2"><div><h5>${T('GAMBAR 3D PEKERJAAN', '3D VIEW OF THE WORKS')}</h5>${img3d ? `<img src="${img3d}" style="width:100%;border:1px solid #d5dbe6;border-radius:5px">` : `<p>${T('(gambar 3D tidak tersedia)', '(3D view not available)')}</p>`}</div>
+      <div><h5>${T('SUSUNAN DINDING (dari luar ke dalam)', 'WALL BUILD-UP (outside to inside)')}</h5><ol>${sus.map(x => `<li>${x}</li>`).join('')}</ol>
+      <h5>${T('DATA UKUR', 'MEASUREMENTS')}</h5><table>${dataUkur}</table></div></div>
+      <h5>${T('RINGKASAN PILIHAN &amp; TAHAP PEMBAYARAN', 'PACKAGE SUMMARY &amp; PAYMENT STAGES')}</h5><table><tr class="th"><td class="c">${T('Kode', 'Code')}</td><td>${T('Paket', 'Package')}</td><td>${T('Rangka', 'Frame')}</td><td class="r">${T('Total Harga', 'Total')}</td><td class="r">${T('Tahap', 'Stage')} 1 · 50%</td><td class="r">${T('Tahap', 'Stage')} 2 · 30%</td><td class="r">${T('Tahap', 'Stage')} 3 · 20%</td></tr>${rk(A)}${rk(B)}</table>
+      <p style="margin-top:6px">${T('Pilih salah satu paket. Paket Premium meredam suara lebih baik karena memakai gypsum akustik 12 mm dua lapis (lebih berat dan rapat) dengan sambungan selang-seling, sehingga celah suara tertutup rapat. Paket Premium kami sarankan untuk studio musik, home theater, atau kamar yang bersebelahan dengan sumber bising.',
+        'Please choose one package. The Premium package blocks more sound because it uses two layers of 12 mm acoustic gypsum (heavier and denser) with staggered joints, closing the paths sound can leak through. We recommend Premium for music studios, home theatres, or bedrooms next to a noise source.')}</p>${foot(2, N)}</div>`;
+    const rek = Q.rek ? T(`Transfer ke ${esc(Q.rek)}, atau QRIS PBC.`, `Bank transfer to ${esc(Q.rek)}, or PBC QRIS.`) : T('Transfer ke rekening PBC (dikirim bersama invoice), atau QRIS PBC.', 'Bank transfer to the PBC account (sent with the invoice), or PBC QRIS.');
+    const cat = EN() ? ['The price includes materials, installation, delivery to site, and cleaning.', `The room loses about ±${tebal} cm on this wall side.`, 'Power sockets, switches, or pipes on this wall are relocated to the new wall; the cost is quoted separately after a site check.', 'Ceiling, floor, doors, and windows are not included. Sound can also travel through these, so for the best result they may need treatment too.', 'Measurements are re-checked during the survey. If the area changes, the price is adjusted using the rates per m² above.', `Work duration about ${esc(Q.lama || '7–9')} working days after materials arrive on site.`]
+      : ['Harga sudah termasuk material, jasa pasang, angkut ke lokasi, dan pembersihan.', `Ruangan berkurang di sisi dinding ini: ±${tebal} cm.`, 'Stop kontak, saklar, atau pipa di dinding ini dipindahkan ke dinding baru; biaya dihitung terpisah setelah dicek di lokasi.', 'Plafon, lantai, pintu, dan jendela tidak termasuk. Suara juga bisa merambat lewat bagian tersebut, jadi untuk hasil maksimal bagian lain perlu ditangani juga.', 'Ukuran dicek ulang saat survei. Bila luas berubah, harga disesuaikan memakai harga satuan per m² di atas.', `Lama pengerjaan ±${esc(Q.lama || '7–9')} hari kerja setelah material tiba di lokasi.`];
+    const bay = EN() ? ['Stage 1 · 50% down payment for materials, paid once the quotation is approved.', 'Stage 2 · 30% after the frame, rockwool, and gypsum are installed (before finishing).', 'Stage 3 · 20% after finishing and handover.', rek, 'Final price; PBC is not VAT-registered, so no VAT is charged.']
+      : ['Tahap 1 · 50% uang muka untuk pembelian material, dibayar setelah penawaran disetujui.', 'Tahap 2 · 30% setelah rangka, rockwool, dan gypsum terpasang (sebelum finishing).', 'Tahap 3 · 20% setelah finishing selesai dan serah terima.', rek, 'Harga final; PBC belum PKP sehingga tidak dikenakan PPN.'];
+    const li = a => `<ol>${a.map(x => `<li>${x}</li>`).join('')}</ol>`;
     const p3 = `<div class="qp">${head(`${no} · ${nama}`)}
-      <div class="g2"><div><h5>LINGKUP &amp; CATATAN</h5><ol><li>Harga sudah termasuk material, jasa pasang, angkut ke lokasi, dan pembersihan.</li><li>Ruangan berkurang di sisi dinding ini: ±${tebal} cm.</li><li>Stop kontak, saklar, atau pipa di dinding ini dipindahkan ke dinding baru; biaya dihitung terpisah setelah dicek di lokasi.</li><li>Plafon, lantai, pintu, dan jendela tidak termasuk. Suara juga bisa merambat lewat bagian tersebut, jadi untuk hasil maksimal bagian lain perlu ditangani juga.</li><li>Ukuran dicek ulang saat survei. Bila luas berubah, harga disesuaikan memakai harga satuan per m² di atas.</li><li>Lama pengerjaan ±${esc(Q.lama || '7–9')} hari kerja setelah material tiba di lokasi.</li></ol></div>
-      <div><h5>PEMBAYARAN</h5><ol><li>Tahap 1 · 50% uang muka untuk pembelian material, dibayar setelah penawaran disetujui.</li><li>Tahap 2 · 30% setelah rangka, rockwool, dan gypsum terpasang (sebelum finishing).</li><li>Tahap 3 · 20% setelah finishing selesai dan serah terima.</li><li>${rek}</li><li>Harga final; PBC belum PKP sehingga tidak dikenakan PPN.</li></ol>
-      <h5>GARANSI</h5><ol><li>6 bulan untuk retak sambungan gypsum dan rangka yang goyang, tidak termasuk kerusakan akibat benturan, air, atau rayap dari bangunan lama.</li></ol>
-      <h5>YANG PERLU DISIAPKAN KLIEN</h5><ol><li>Area kerja kosong dari barang, akses listrik untuk alat kerja.</li></ol></div></div>
+      <div class="g2"><div><h5>${T('LINGKUP &amp; CATATAN', 'SCOPE &amp; NOTES')}</h5>${li(cat)}</div>
+      <div><h5>${T('PEMBAYARAN', 'PAYMENT')}</h5>${li(bay)}
+      <h5>${T('GARANSI', 'WARRANTY')}</h5>${li([T('6 bulan untuk retak sambungan gypsum dan rangka yang goyang, tidak termasuk kerusakan akibat benturan, air, atau rayap dari bangunan lama.', '6 months for cracked gypsum joints and loose framing, excluding damage from impact, water, or termites from the existing building.')])}
+      <h5>${T('YANG PERLU DISIAPKAN KLIEN', 'CLIENT TO PROVIDE')}</h5>${li([T('Area kerja kosong dari barang, akses listrik untuk alat kerja.', 'A clear work area and a power supply for tools.')])}</div></div>
       <div class="g2" style="margin-top:34px;text-align:center"><div><b>PRATAMA BUILD &amp; CONSTRUCTION</b><div style="height:110px;display:flex;align-items:center;justify-content:center">${Q.ttd ? `<img src="${Q.ttd}" style="max-height:105px;max-width:220px">` : ''}</div>Norasen – Managing Director</div>
-      <div><b>DISETUJUI KLIEN</b><div style="margin-top:4px">Pilihan paket: A / B *</div><div style="height:88px"></div>${nama}</div></div>
-      <p style="font-size:8.5px;color:#666;margin-top:10px">* coret yang tidak dipilih</p>${foot(3, N)}</div>`;
+      <div><b>${T('DISETUJUI KLIEN', 'APPROVED BY CLIENT')}</b><div style="margin-top:4px">${T('Pilihan paket', 'Package chosen')}: A / B *</div><div style="height:88px"></div>${nama}</div></div>
+      <p style="font-size:8.5px;color:#666;margin-top:10px">* ${T('coret yang tidak dipilih', 'cross out the one not chosen')}</p>${foot(3, N)}</div>`;
     return [p1, p2, p3];
   }
 
@@ -122,6 +137,7 @@
     const hrg = HLAB.map(([k, t, u]) => `<div class="field"><label>${t} (Rp/${u})</label><input data-h="${k}" inputmode="numeric" value="${Q.harga[k]}"></div>`).join('');
     box.innerHTML = `<div class="num">PENAWARAN</div><h2>Penawaran otomatis</h2>
       <p class="sub">Volume diambil dari gambar kerja di atas (${m2(C.area / 100)} m² luas bersih). Dua paket (Standar &amp; Premium) untuk ${C.sy.nm.toLowerCase()}.</p>
+      <label>Bahasa penawaran</label><div class="chips" style="margin-bottom:10px">${[['id', 'Indonesia'], ['en', 'English']].map(([k, t]) => `<button class="chip seri ${(Q.lang || 'id') === k ? 'on' : ''}" data-lang="${k}">${t}</button>`).join('')}</div>
       <div class="field"><label>Nama klien</label><input id="qNama" value="${esc(Q.nama)}" placeholder="mis. Ibu …"></div>
       <div class="field"><label>Lokasi</label><input id="qLok" value="${esc(Q.lokasi)}" placeholder="mis. Kerobokan, Badung, Bali"></div>
       <div class="grid3"><div class="field"><label>No. penawaran</label><input id="qNo" value="${esc(Q.no)}"></div><div class="field"><label>Lama kerja (hari)</label><input id="qLama" value="${esc(Q.lama)}"></div></div>
@@ -139,6 +155,7 @@
       save();
     };
     box.querySelectorAll('input:not([type=file])').forEach(i => i.addEventListener('change', read));
+    box.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { read(); Q.lang = b.dataset.lang; save(); box.querySelectorAll('[data-lang]').forEach(x => x.classList.toggle('on', x === b)); if ($('qPdf')) $('qLihat').click(); });
     $('qReset').onclick = () => { Q.harga = Object.assign({}, HARGA0); save(); card(C); };
     $('qTtd').onchange = e => {
       const f = e.target.files[0]; if (!f) return; const img = new Image(), fr = new FileReader();
@@ -170,7 +187,7 @@
         const cv = await window.html2canvas(els[i], { scale: 2.4, backgroundColor: '#ffffff', useCORS: true });
         if (i) doc.addPage('a4', 'portrait'); doc.addImage(cv.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297);
       }
-      const nm = ('PBC Penawaran Dinding Kedap Suara ' + (Q.nama || 'Klien') + (Q.lokasi ? ' ' + Q.lokasi.split(',')[0] : '')).replace(/[^\w\- ]+/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
+      const nm = ((EN() ? 'PBC Quotation Soundproof Wall ' : 'PBC Penawaran Dinding Kedap Suara ') + (Q.nama || T('Klien', 'Client')) + (Q.lokasi ? ' ' + Q.lokasi.split(',')[0] : '')).replace(/[^\w\- ]+/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
       const blob = doc.output('blob');
       if (typeof window.saveFile === 'function') await window.saveFile(nm, blob); else doc.save(nm);
       const m = /PBC\/QTN\/(\d{4})\/(\d{3})/.exec(Q.no || ''); if (m) { Q.last = { mmyy: m[1], n: +m[2] }; save(); }
