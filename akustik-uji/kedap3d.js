@@ -21,8 +21,16 @@
   };
   let st = null;
   // mode dinding saja: tanpa tahap plafon
-  const stepsOf = C => C.ceil === false ? [['Kondisi awal', 'Dinding bata existing, pintu dan jendela sudah ada.'], ...STEPS.slice(1, 6),
-    ['Kompon & tape', STEPS[7][1]], ['Sealer, cat dasar, cat finish', STEPS[8][1]]] : STEPS;
+  // langkah yang dibuang (indeks asli): plafon (6) di mode dinding; gypsum lapis 2 (5) di paket Standar
+  const dropOf = C => C.ceil === false ? (C.gy && !C.gy.b ? [5, 6] : [6]) : [];
+  const stepsOf = C => {
+    if (C.ceil !== false) return STEPS;
+    const S = STEPS.map(x => x.slice());
+    S[0] = ['Kondisi awal', 'Dinding bata existing, pintu dan jendela sudah ada.'];
+    if (C.gy && C.gy.b) { S[4] = ['Gypsum 12 mm lapis 1', 'Lembar 120 × 240 dipasang ke rangka, sambungan jatuh di tiang. Pinggiran diberi sealant.']; S[5] = ['Gypsum 12 mm lapis 2', 'Lapis kedua digeser — sambungan tidak segaris dengan lapis 1. Pinggiran diberi sealant.']; }
+    else S[4] = ['Gypsum 12 mm', 'Satu lapis gypsum akustik 12 mm, sambungan jatuh di tiang. Pinggiran diberi sealant.'];
+    const d = dropOf(C); return S.filter((_, i) => !d.includes(i));
+  };
 
   function mats(T) {
     const m = {}, mk = (c, o = {}) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85, metalness: 0 }, o));
@@ -37,8 +45,9 @@
     Object.values(MC).forEach(m => { m.clippingPlanes = [clip]; m.clipShadows = true; });
     const items = []; // {mesh, step, wall?, cx, cz, kind}
     const root = new T.Group();
-    const T0 = { g9: [0, 0.9], g12: [0.9, 2.1], fr: [2.1, 2.1 + SD], gap: 2.5 };
-    const brick0 = 2.1 + SD + 2.5, brick1 = brick0 + 15;
+    const GA = C.gy ? C.gy.a : 1.2, GB = C.gy ? C.gy.b : 0.9, GT = GA + GB;
+    const T0 = { g9: [0, GB], g12: [GB, GT], fr: [GT, GT + SD], gap: 2.5 };
+    const brick0 = GT + SD + 2.5, brick1 = brick0 + 15;
     // dinding lokal -> kotak dunia
     const toWorld = (k, u0, u1, y0, y1, t0, t1) => {
       if (k === 'A') return [u0, u1, y0, y1, -t1, -t0];
@@ -109,9 +118,9 @@
         wadd(3, M.rw2, k, c.x0 + 0.3, c.x1 - 0.3, c.y0 + 0.3, c.y1 - 0.3, T0.fr[0] + 0.2, T0.fr[0] + half, { kind: 'wl' });
       });
       const sheets = (G, step, mat, t) => G.sh.forEach(s => minus([s.x0 + 0.25, s.y0 + 0.25, s.x1 - 0.25, s.y1 - 0.25], w.ops).forEach(p => wadd(step, mat, k, p[0], p[2], p[1], p[3], t[0], t[1], { kind: 'wl' })));
-      sheets(gd, 4, M.g12, T0.g12); sheets(gl, 5, M.g9, T0.g9);
+      sheets(gd, 4, M.g12, T0.g12); if (GB) sheets(gl, 5, M.g9, T0.g9);
       // kompon di sambungan lapis luar
-      const kj = new Set(); gl.sh.forEach(s => { [s.x0, s.x1].forEach(x => { if (x > 0.5 && x < w.len - 0.5) kj.add('v' + x); }); [s.y0, s.y1].forEach(y => { if (y > 0.5 && y < H - 0.5) kj.add('h' + y); }); });
+      const kj = new Set(); (GB ? gl : gd).sh.forEach(s => { [s.x0, s.x1].forEach(x => { if (x > 0.5 && x < w.len - 0.5) kj.add('v' + x); }); [s.y0, s.y1].forEach(y => { if (y > 0.5 && y < H - 0.5) kj.add('h' + y); }); });
       kj.forEach(j => {
         const v = +j.slice(1);
         const r = j[0] === 'v' ? [v - 5, 0, v + 5, H] : [0, v - 5, w.len, v + 5];
@@ -123,7 +132,7 @@
       w.outs.forEach(o => { wadd(8, M.putih, k, o.u - 4, o.u + 4, o.h - 6, o.h + 6, -1.2, -0.35, { kind: 'wl' }); wadd(8, M.biru, k, o.u - 1.5, o.u + 1.5, o.h - 2, o.h + 2, -1.4, -1.2, { kind: 'wl' }); });
       w.ac.forEach(a => wadd(8, M.putih, k, a.u - 40, a.u + 40, a.h, a.h + 28, -22, -0.35, { kind: 'wl' }));
     });
-    if (WO) { items.forEach(it => { if (it.step > 6) it.step -= 1; }); return { root, items, W, D, H, M, clip }; }
+    if (WO) { const dr = dropOf(C); items.forEach(it => { it.step -= dr.filter(i => i < it.step).length; }); return { root, items, W, D, H, M, clip }; }
     // ---- plafon ----
     const Y = H, ah = sy.ah, ih = sy.ih;
     const cadd = (mat, x0, x1, y0, y1, z0, z1, step = 6, extra) => add(step, mat, [x0, x1, y0, y1, z0, z1], Object.assign({ kind: 'ceil' }, extra || {}));

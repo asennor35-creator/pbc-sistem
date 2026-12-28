@@ -18,13 +18,15 @@
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
   // ---------- state ----------
-  let K = { sys: 'kayu', top: 'dak', job: 'ruang', wsel: ['A'], lamps: [{ x: 0, z: 0, auto: 1 }], outs: [], ac: [] };
+  let K = { sys: 'kayu', top: 'dak', job: 'ruang', wsel: ['A'], pkt: 'prem', lamps: [{ x: 0, z: 0, auto: 1 }], outs: [], ac: [] };
   try { const v = JSON.parse(localStorage.getItem('pbcak_kedap') || 'null'); if (v) K = Object.assign(K, v); } catch (e) {}
   const save = () => { try { localStorage.setItem('pbcak_kedap', JSON.stringify(K)); } catch (e) {} };
   // mode "Dinding saja": hanya dinding terpilih, tanpa plafon
   const KEYS = ['A', 'B', 'C', 'D'], WNM = { A: 'depan', B: 'kanan', C: 'belakang', D: 'kiri' }, WAPP = { A: 'F', B: 'R', C: 'B', D: 'L' };
   const wallMode = () => K.job === 'dinding';
   const actWalls = () => { if (!wallMode()) return KEYS.slice(); const a = KEYS.filter(k => (K.wsel || []).includes(k)); return a.length ? a : ['A']; };
+  // susunan gypsum: ruang penuh tetap 12 + 9 mm; dinding saja mengikuti paket penawaran (Standar 12 mm 1 lapis, Premium 12 + 12 mm)
+  const GY = () => !wallMode() ? { a: 1.2, b: 0.9, lb: '9 mm', ruang: 1 } : K.pkt === 'std' ? { a: 1.2, b: 0, lb: '', std: 1 } : { a: 1.2, b: 1.2, lb: '12 mm', prem: 1 };
   const needD = () => { const a = actWalls(); return !wallMode() || a.includes('B') || a.includes('D') || (a.includes('A') && a.includes('C')); };
   let MODE = 'akustik';
   try { MODE = localStorage.getItem('pbcak_mode') || 'akustik'; } catch (e) {}
@@ -226,11 +228,11 @@
     }))));
     return best || { A: bounds(len, fa[0], step), B: bounds(len, fb[0], step) };
   }
-  function wallLayout(L, H) {
+  function wallLayout(L, H, one) {
     const c = pickPair(L, [120], [60, 30, 90, 0], 120, 60), r = pickPair(H, [120], [240, 180, 210, 150], 240, 120, 10, 25);
     const cd = c.A, cl = c.B, rd = r.A, rl = r.B;
     const mk = (c, r) => { const cols = c.slice(0, -1).map((v, i) => [v, c[i + 1]]), rows = r.slice(0, -1).map((v, i) => [v, r[i + 1]]); return { cols, rows, sh: cols.flatMap(a => rows.map(b => ({ x0: a[0], y0: b[0], x1: a[1], y1: b[1] }))) }; };
-    return { gd: mk(cd, rd), gl: mk(cl, rl), xj: [...inner(cd), ...inner(cl)], yj: [...inner(rd), ...inner(rl)] };
+    return { gd: mk(cd, rd), gl: mk(cl, rl), xj: one ? inner(cd) : [...inner(cd), ...inner(cl)], yj: one ? inner(rd) : [...inner(rd), ...inner(rl)] };
   }
   // lapis gypsum dinding: kolom 120 (dalam mulai 0, luar mulai 60); sambungan mendatar dalam 120 / luar 240
   function gypsumWall(L, H, lay) {
@@ -328,7 +330,7 @@
     let framePcs = [], rwPer = 0, g12p = [], g9p = [], area = 0, perim = 0, notes = [];
     const act = actWalls(), WO = wallMode();
     Object.values(R.walls).filter(w => act.includes(w.key)).forEach(w => {
-      const lay = wallLayout(w.len, H), gd = lay.gd, gl = lay.gl;
+      const lay = wallLayout(w.len, H, !GY().b), gd = lay.gd, gl = lay.gl;
       const fr = frame(w, H, sy, lay.xj, lay.yj), cav = cavities(w, H, sy, fr);
       W8[w.key] = { w, fr, cav, gd, gl };
       fr.m.forEach(b => {
@@ -338,7 +340,7 @@
       });
       rwPer += rwCount(cav);
       gd.sh.forEach(s => g12p.push({ w: s.x1 - s.x0, h: s.y1 - s.y0 }));
-      gl.sh.forEach(s => g9p.push({ w: s.x1 - s.x0, h: s.y1 - s.y0 }));
+      if (GY().b) gl.sh.forEach(s => g9p.push({ w: s.x1 - s.x0, h: s.y1 - s.y0 }));
       const opA = w.ops.reduce((a, o) => a + (o.u1 - o.u0) * (o.top - o.sill), 0);
       area += w.len * H - opA; perim += w.len;
       w.outs.forEach(o => { if (w.ops.some(op => o.u > op.u0 - 10 && o.u < op.u1 + 10 && o.h < op.top + 10 && o.h > op.sill - 10)) notes.push(`${w.name}: ${o.t === 'saklar' ? 'saklar' : 'stop kontak'} di ${fmt(o.u)} cm bertabrakan dengan bukaan — geser posisinya.`); });
@@ -357,7 +359,7 @@
     const iso = AW.reduce((a, w) => a + 2 * w.len, 0), sealWall = Math.ceil(AW.reduce((a, w) => a + (2 * w.len + 2 * H) * 2, 0) / 1200);
     return { R, sy, W8, cut, rwPer, rwWall: rwPer * 2, g12: packSheets(g12p), g9: packSheets(g9p), area, perim, g, cf,
       cg12: packSheets(cg12), cg9: packSheets(cg9), t12: WO ? packSheets(g12p) : packSheets([...g12p, ...cg12]), t9: WO ? packSheets(g9p) : packSheets([...g9p, ...cg9]),
-      rwCeil, anakLen, indLen, ceilBars, ceilA, notes, act, wallOnly: WO, ceil: !WO, needD: needD(), iso, sealWall,
+      rwCeil, anakLen, indLen, ceilBars, ceilA, notes, act, gy: GY(), wallOnly: WO, ceil: !WO, needD: needD(), iso, sealWall,
       nStop: outsA.filter(o => o.t !== 'saklar').length, nSak: outsA.filter(o => o.t === 'saklar').length, nAc };
   }
 
@@ -400,7 +402,8 @@
   const NOTE_D = ['Rangka berdiri sendiri, berjarak 2–3 cm', 'dari dinding lama; tumpuan atas &amp; bawah', 'diberi karet peredam.', 'Sekrup gypsum hanya ke rangka,',
     'tidak boleh tembus ke dinding lama.', 'Semua pinggiran &amp; sambungan diberi', 'sealant akustik, tanpa celah.',
     'Sambungan lapis dalam &amp; luar tidak', 'boleh segaris (lapis luar digeser).', 'Dus stop kontak &amp; saklar diberi kotak kedap.'];
-  const noteOf = C => C.wallOnly ? NOTE_D : NOTE;
+  const NOTE_S = NOTE_D.slice(0, 7).concat(['Ujung lembar gypsum selalu jatuh', 'di tiang rangka.', 'Dus stop kontak &amp; saklar diberi kotak kedap.']);
+  const noteOf = C => C.wallOnly ? (C.gy && C.gy.std ? NOTE_S : NOTE_D) : NOTE;
 
   // symbol stop kontak / saklar / AC pada tampak
   function drawFixtures(p, w, X, Y, s, full) {
@@ -427,8 +430,10 @@
     titleBlock(p, C, `K-2${String(idx).padStart(2, '0')}`, [w.name.toUpperCase(), 'RANGKA &amp; GYPSUM'], noteOf(C), `2.${idx}`);
     const n = pickScale(L, H, 128, 90), s = 10 / n;
     const cells = [[12, 14], [174, 14], [12, 150], [174, 150]];
-    const titles = [['1', 'TAMPAK / ELEVATION'], ['2', sy.nm.toUpperCase()], ['3', 'GYPSUM LAPIS DALAM 12 mm'], ['4', 'GYPSUM LAPIS LUAR 9 mm']];
+    const gy = C.gy || GY();
+    const titles = [['1', 'TAMPAK / ELEVATION'], ['2', sy.nm.toUpperCase()], ['3', gy.ruang ? 'GYPSUM LAPIS DALAM 12 mm' : gy.std ? 'GYPSUM 12 mm (1 LAPIS)' : 'GYPSUM 12 mm LAPIS 1'], ['4', gy.ruang ? 'GYPSUM LAPIS LUAR 9 mm' : 'GYPSUM 12 mm LAPIS 2']];
     cells.forEach(([cx, cy], i) => {
+      if (i === 3 && !gy.b) return;
       viewLabel(p, cx + 2, cy + 8, titles[i][0], titles[i][1], '1 : ' + n);
       const bx = cx + 16, by = cy + 22 + H * s;
       const X = v => bx + v * s, Y = v => by - v * s;
@@ -524,15 +529,18 @@
     part(15, '#d9d9d9', 'Dinding lama (bata)'); part(2.5, '#ffffff', 'Celah 2,5 cm (rangka tidak menempel)');
     const fx = x; part(sy.SD, '#FCE7A8', `${sy.nm} + rockwool 2 lapis`);
     p.rect(fx, y0 + 12, sy.SD * d, sy.SW * d, INK, 0.3, '#E2C691');
-    part(1.2, '#BFD3EE', 'Gypsum akustik 12 mm (lapis dalam)'); part(0.9, '#9DBBE3', 'Gypsum akustik 9 mm (lapis luar)');
+    const gy = C.gy || GY();
+    if (gy.ruang) { part(1.2, '#BFD3EE', 'Gypsum akustik 12 mm (lapis dalam)'); part(0.9, '#9DBBE3', 'Gypsum akustik 9 mm (lapis luar)'); }
+    else if (gy.std) part(1.2, '#BFD3EE', 'Gypsum akustik 12 mm (1 lapis)');
+    else { part(1.2, '#BFD3EE', 'Gypsum akustik 12 mm (lapis 1)'); part(1.2, '#9DBBE3', 'Gypsum akustik 12 mm (lapis 2, sambungan selang-seling)'); }
     L.forEach(([px, t], i) => { const ty = y0 + h + 8 + i * 4.6; p.line(px, y0 + h, px, ty - 1.4, RED, 0.2); p.circ(px, y0 + h - 2, 0.6, RED, 0.2, RED); p.line(px, ty - 1.4, ox + 70, ty - 1.4, RED, 0.2); p.text(ox + 71, ty - 0.6, t, 2.2, RED); });
-    hchain(p, [0, 15, 17.5, 17.5 + sy.SD, 19.6 + sy.SD], y0 - 3, v => ox + v * d, RED, true, 2);
+    hchain(p, [0, 15, 17.5, 17.5 + sy.SD, 17.5 + sy.SD + gy.a + gy.b], y0 - 3, v => ox + v * d, RED, true, 2);
   }
 
   // denah untuk mode dinding saja: hanya dinding terpilih yang diberi lapisan kedap
   function planWalls(p, C) {
-    const { R, sy } = C, T = 2.1 + sy.SD + 2.5 + 15, W = R.W, D = R.D;
-    const LAY = [[0, 0.9, '#9DBBE3'], [0.9, 2.1, '#BFD3EE'], [2.1, 2.1 + sy.SD, '#FCE7A8'], [2.1 + sy.SD, 4.6 + sy.SD, '#ffffff'], [4.6 + sy.SD, T, '#d9d9d9']];
+    const { R, sy } = C, gy = C.gy, GT = gy.a + gy.b, T = GT + sy.SD + 2.5 + 15, W = R.W, D = R.D;
+    const LAY = [[0, gy.b, '#9DBBE3'], [gy.b, GT, '#BFD3EE'], [GT, GT + sy.SD, '#FCE7A8'], [GT + sy.SD, GT + 2.5 + sy.SD, '#ffffff'], [GT + 2.5 + sy.SD, T, '#d9d9d9']].filter(l => l[1] - l[0] > 0.01);
     const tw = (k, u0, u1, t0, t1) => k === 'A' ? [u0, u1, -t1, -t0] : k === 'B' ? [W + t0, W + t1, u0, u1] : k === 'C' ? [W - u1, W - u0, D + t0, D + t1] : [-t1, -t0, D - u1, D - u0];
     const IN = { A: [0, 1], B: [-1, 0], C: [0, -1], D: [1, 0] };
     const rs = [];
@@ -571,7 +579,7 @@
 
   function page1W(C) {
     const p = new P(), { R } = C;
-    titleBlock(p, C, 'K-100', ['DENAH &amp; LAPISAN', 'DINDING KEDAP SUARA'], NOTE_D, '1.0');
+    titleBlock(p, C, 'K-100', ['DENAH &amp; LAPISAN', 'DINDING KEDAP SUARA'], noteOf(C), '1.0');
     viewLabel(p, 14, 18, '1', 'DENAH / FLOOR PLAN', '');
     planWalls(p, C);
     let ly = 226;
@@ -585,7 +593,7 @@
       ['Tinggi dinding', `${fmt(R.H / 100)} m`],
       ['Luas dinding bersih', `${fmt(C.area / 10000)} m² (dikurangi pintu &amp; jendela)`],
       ['Sistem rangka', C.sy.nm + ', as-ke-as 60 cm'], ['Peredam', C.sy.rwlab],
-      ['Gypsum', 'Akustik 12 mm (dalam) + 9 mm (luar)'],
+      ['Paket', C.gy.std ? 'Standar — gypsum akustik 12 mm 1 lapis' : 'Premium — gypsum akustik 12 mm 2 lapis'],
       ['Tumpuan rangka', 'Karet peredam di atas &amp; bawah'], ['Plafon', 'Tidak termasuk pekerjaan ini'],
       ['Stop kontak / saklar', `${C.nStop} / ${C.nSak}`], ['Titik AC', `${C.nAc}`]];
     rows.forEach(([k, v], i) => { p.rect(tx, y, 118, 6.2, INK, 0.15, i % 2 ? '#F4F7FB' : '#fff'); p.text(tx + 2, y + 4.2, k, 2.2, INK, 'start', 600); p.text(tx + 44, y + 4.2, v, C.act.length > 2 && i === 0 ? 1.8 : 2.2); y += 6.2; });
@@ -730,7 +738,7 @@
   // potongan tegak satu dinding (mode dinding saja), skala ~1:15
   function sectionWall(p, C, ox, oy, s) {
     const { R, sy } = C, H = R.H, SD = sy.SD, SW = sy.SW, KAYU = K.sys === 'kayu';
-    const F = 19.6 + SD, X = v => ox + v * s, Y = v => oy - v * s;
+    const gy = C.gy, GT = gy.a + gy.b, F = 17.5 + SD + GT, X = v => ox + v * s, Y = v => oy - v * s;
     p.rect(X(-8), Y(0), (F + 68) * s, 10 * s, INK, 0.3, '#d9d9d9');
     p.rect(X(-8), Y(H + 12), (F + 68) * s, 12 * s, INK, 0.3, '#c4c4c4');
     p.rect(X(0), Y(H), 15 * s, H * s, INK, 0.3, '#d9d9d9');
@@ -739,16 +747,16 @@
     p.rect(X(17.5), Y(H), SD * s, SW * s, INK, 0.3, KAYU ? '#E2C691' : '#BFC7D0');
     p.add(`<rect x="${X(17.5).toFixed(2)}" y="${(Y(0) - 0.5).toFixed(2)}" width="${(SD * s).toFixed(2)}" height="0.5" fill="${RED}"/>`);
     p.add(`<rect x="${X(17.5).toFixed(2)}" y="${Y(H).toFixed(2)}" width="${(SD * s).toFixed(2)}" height="0.5" fill="${RED}"/>`);
-    p.rect(X(17.5 + SD), Y(H - 0.5), 1.2 * s, (H - 1) * s, INK, 0.25, '#BFD3EE');
-    p.rect(X(18.7 + SD), Y(H - 0.5), 0.9 * s, (H - 1) * s, INK, 0.25, '#9DBBE3');
-    [[0, 0.5], [H - 0.5, H]].forEach(([a, b]) => p.add(`<rect x="${X(17.5 + SD).toFixed(2)}" y="${Y(b).toFixed(2)}" width="${(2.1 * s).toFixed(2)}" height="${Math.max(0.4, (b - a) * s).toFixed(2)}" fill="${RED}"/>`));
+    p.rect(X(17.5 + SD), Y(H - 0.5), gy.a * s, (H - 1) * s, INK, 0.25, '#BFD3EE');
+    if (gy.b) p.rect(X(17.5 + SD + gy.a), Y(H - 0.5), gy.b * s, (H - 1) * s, INK, 0.25, '#9DBBE3');
+    [[0, 0.5], [H - 0.5, H]].forEach(([a, b]) => p.add(`<rect x="${X(17.5 + SD).toFixed(2)}" y="${Y(b).toFixed(2)}" width="${(GT * s).toFixed(2)}" height="${Math.max(0.4, (b - a) * s).toFixed(2)}" fill="${RED}"/>`));
     hchain(p, [0, 15, 17.5, 17.5 + SD, F], Y(H + 12) - 4, X, RED, true, 1.8);
     vchain(p, [0, H], X(F + 60), Y, RED, false);
     p.text(X(F + 30), Y(H / 2), 'sisi dalam', 2.0, GR, 'middle', 600, -90);
     const pts = [[[X(F + 20), Y(H + 6)], 'Plafon / dak existing'], [[X(17.5 + SD / 2), Y(H) + 0.3], 'Karet peredam + sealant (tumpuan atas)'],
       [[X(17.5 + SD / 2), Y(H - SW / 2)], 'Balok atas rangka'], [[X(7.5), Y(H * 0.7)], 'Dinding lama (bata)'],
       [[X(16.2), Y(H * 0.6)], 'Celah 2,5 cm (rangka tidak menempel)'], [[X(17.5 + SD / 2), Y(H * 0.5)], sy.nm + ' + ' + sy.rwlab],
-      [[X(17.5 + SD + 0.6), Y(H * 0.4)], 'Gypsum akustik 12 mm (lapis dalam)'], [[X(18.7 + SD + 0.45), Y(H * 0.3)], 'Gypsum akustik 9 mm (lapis luar)'],
+      ...(gy.b ? [[[X(17.5 + SD + 0.6), Y(H * 0.4)], 'Gypsum akustik 12 mm (lapis 1)'], [[X(17.5 + SD + gy.a + gy.b / 2), Y(H * 0.3)], 'Gypsum akustik 12 mm (lapis 2)']] : [[[X(17.5 + SD + 0.6), Y(H * 0.4)], 'Gypsum akustik 12 mm (1 lapis)']]),
       [[X(17.5 + SD + 1), Y(0.3)], 'Sealant akustik di tepi bawah'], [[X(17.5 + SD / 2), Y(SW / 2)], 'Balok bawah rangka'],
       [[X(17.5 + SD / 2), Y(0) - 0.3], 'Karet peredam (tumpuan bawah)'], [[X(F + 30), Y(-5)], 'Lantai existing']];
     const lx = X(F + 68) + 6; let last = -1e9;
@@ -758,7 +766,7 @@
   function page4W(C) {
     const p = new P(), { R, sy } = C, kayu = K.sys === 'kayu';
     titleBlock(p, C, 'K-301', ['POTONGAN &amp;', 'KEBUTUHAN MATERIAL'], ['Jumlah material sudah termasuk sisa', 'potong (dihitung dari pola potong).', 'Plafon tidak termasuk pekerjaan ini.', 'Tinggi dinding diukur ulang saat survei.', 'Harga dihitung terpisah dari', 'Database Harga Material PBC.'], '3.0');
-    const n = pickScale(F_W(C) + 76, R.H + 34, 62, 222), s = 10 / n;
+    const n = pickScale(17.5 + sy.SD + C.gy.a + C.gy.b + 76, R.H + 34, 62, 222), s = 10 / n;
     viewLabel(p, 14, 18, '1', 'POTONGAN DINDING / WALL SECTION', '1 : ' + n);
     sectionWall(p, C, 22, 40 + (R.H + 12) * s, s);
     const tx = 168, ty = 24;
@@ -769,8 +777,8 @@
       [sy.mat, `${C.cut.bars.length} ${sy.bar}`, `${C.cut.pcs.length} potongan rangka dinding`],
       [kayu ? 'Rockwool 50 mm D60' : 'Rockwool 50 mm D60 (lapis 1)', `${C.rwPer * (kayu ? 2 : 1)} lbr 60×120`, kayu ? '2 lapis × ' + C.rwPer + ' lembar' : C.rwPer + ' lembar'],
       ...(kayu ? [] : [['Rockwool 25 mm D60 (lapis 2)', `${C.rwPer} lbr 60×120`, 'Rongga kanal C 7,5 cm']]),
-      ['Gypsum akustik 12 mm', `${C.t12} lbr 120×240`, 'Lapis dalam (sisa potong dipakai ulang)'],
-      ['Gypsum akustik 9 mm', `${C.t9} lbr 120×240`, 'Lapis luar (sisa potong dipakai ulang)'],
+      ...(C.gy.b ? [['Gypsum akustik 12 mm (lapis 1)', `${C.t12} lbr 120×240`, 'Sisa potong dipakai ulang'], ['Gypsum akustik 12 mm (lapis 2)', `${C.t9} lbr 120×240`, 'Sambungan selang-seling dgn lapis 1']]
+        : [['Gypsum akustik 12 mm (1 lapis)', `${C.t12} lbr 120×240`, 'Sisa potong dipakai ulang']]),
       ['Karet peredam tumpuan rangka', `${fmt(C.iso / 100)} m'`, 'Di bawah balok bawah &amp; atas balok atas'],
       ['Sealant akustik', `${C.sealWall} tube`, 'Keliling tiap dinding, 2 lapis (±12 m/tube)'],
       ['Kotak kedap stop kontak / saklar', `${C.nStop + C.nSak} buah`, 'Di belakang dus dinding'],
@@ -782,7 +790,6 @@
     xs.forEach(x => p.line(x, ty + 12, x, y, INK, 0.2));
     return p.svg();
   }
-  const F_W = C => 19.6 + C.sy.SD;
 
   function page4(C) {
     if (C.wallOnly) return page4W(C);
@@ -843,7 +850,8 @@
       <p class="sub">Ukuran ruang, pintu dan jendela diambil dari isian di atas. Jarak titik diukur sama seperti jendela/pintu: dari sudut kiri (dinding depan/belakang) atau dari dinding depan (dinding kiri/kanan), ke tengah titik.</p>
       <label>Jenis pekerjaan</label><div class="chips" style="margin-bottom:10px">${[['ruang', 'Ruangan penuh'], ['dinding', 'Dinding saja']].map(([k, t]) => `<button class="chip seri ${(K.job || 'ruang') === k ? 'on' : ''}" data-job="${k}">${t}</button>`).join('')}</div>
       ${wallMode() ? `<label>Dinding yang dikerjakan (boleh lebih dari satu)</label><div class="chips" style="margin-bottom:6px">${KEYS.map(k => `<button class="chip seri ${actWalls().includes(k) ? 'on' : ''}" data-ws="${k}">${k} · ${WNM[k][0].toUpperCase() + WNM[k].slice(1)}</button>`).join('')}</div>
-      <p class="note" style="margin:0 0 12px">${wallHint()}</p>` : ''}
+      <p class="note" style="margin:0 0 12px">${wallHint()}</p>
+      <label>Paket untuk gambar kerja</label><div class="chips" style="margin-bottom:10px">${[['std', 'Standar · gypsum 12 mm 1 lapis'], ['prem', 'Premium · gypsum 12 mm 2 lapis']].map(([k, t]) => `<button class="chip seri ${(K.pkt || 'prem') === k ? 'on' : ''}" data-pkt="${k}">${t}</button>`).join('')}</div>` : ''}
       <label>Sistem rangka</label><div class="chips" style="margin-bottom:10px">${[['kayu', 'Kayu 5/10'], ['kanalc', 'Kanal C75']].map(([k, t]) => `<button class="chip seri ${K.sys === k ? 'on' : ''}" data-sys="${k}">${t}</button>`).join('')}</div>
       ${wallMode() ? '' : `<label>Plafon digantung ke</label><div class="chips" style="margin-bottom:10px">${[['dak', 'Dak beton'], ['atap', 'Rangka atap']].map(([k, t]) => `<button class="chip seri ${K.top === k ? 'on' : ''}" data-top="${k}">${t}</button>`).join('')}</div>
       <h3>Titik lampu plafon</h3><div class="ops">${K.lamps.map((o, i) => row('lamps', o, i)).join('') || '<p class="note">Belum ada titik lampu.</p>'}<button class="btn ghost sm" data-add="lamps">+ Titik lampu</button></div>`}
@@ -852,6 +860,7 @@
       <button class="btn" id="kdGo">Buat gambar kerja</button>`;
     c.querySelectorAll('[data-sys]').forEach(b => b.onclick = () => { readK(); K.sys = b.dataset.sys; save(); renderCard(); });
     c.querySelectorAll('[data-top]').forEach(b => b.onclick = () => { readK(); K.top = b.dataset.top; save(); renderCard(); });
+    c.querySelectorAll('[data-pkt]').forEach(b => b.onclick = () => { readK(); K.pkt = b.dataset.pkt; save(); renderCard(); $('kedapOut').innerHTML = ''; });
     c.querySelectorAll('[data-job]').forEach(b => b.onclick = () => { readK(); K.job = b.dataset.job; save(); renderCard(); bodyFlags(); $('kedapOut').innerHTML = ''; });
     c.querySelectorAll('[data-ws]').forEach(b => b.onclick = () => {
       readK(); const k = b.dataset.ws, a = actWalls();
@@ -899,7 +908,7 @@
     const names = pageNames(C);
     const head = C.wallOnly ? `Gambar kerja dinding · ${C.act.map(k => `${k} ${fmt(C.W8[k].w.len / 100)} m`).join(' + ')} · tinggi ${fmt(C.R.H / 100)} m` : `Gambar kerja · ${fmt(C.R.W / 100)} × ${fmt(C.R.D / 100)} × ${fmt(C.R.H / 100)} m`;
     out.innerHTML = `<section class="card"><div class="num">HASIL</div><h2>${head}</h2>
-      <p class="sub">${C.sy.nm} · ${C.t12} lembar gypsum 12 mm · ${C.t9} lembar gypsum 9 mm · ${C.cut.bars.length} ${C.sy.bar} rangka dinding</p>
+      <p class="sub">${C.sy.nm} · ${C.wallOnly ? (C.gy.b ? `${C.t12 + C.t9} lembar gypsum 12 mm (2 lapis)` : `${C.t12} lembar gypsum 12 mm (1 lapis)`) : `${C.t12} lembar gypsum 12 mm · ${C.t9} lembar gypsum 9 mm`} · ${C.cut.bars.length} ${C.sy.bar} rangka dinding</p>
       ${C.notes.length ? `<div class="prob"><b>Perlu dicek</b><span>${C.notes.map(esc).join('<br>')}</span></div>` : ''}
       <h3>Animasi 3D tahapan pemasangan</h3><div id="kd3d"></div>
       <button class="btn" id="kdPdf" style="margin-top:14px">Unduh PDF gambar kerja (A3)</button>
