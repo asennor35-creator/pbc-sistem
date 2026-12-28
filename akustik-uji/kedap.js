@@ -788,6 +788,6 @@
     fetch('pbc-mark.png').then(r => r.ok ? r.blob() : null).then(b => { if (!b) return; const fr = new FileReader(); fr.onload = () => { LOGO = fr.result; }; fr.readAsDataURL(b); }).catch(() => {});
     setMode(MODE);
   }
-  window.PBCKedap = { compute, pages, wrap, K: () => K, setK: v => { K = Object.assign(K, v); }, build, init };
+  window.PBCKedap = { lib: { P, hchain, vchain, viewLabel, pickScale, fmt, esc, logo: () => LOGO, RED, BLUE, YEL, INK, GR, FONT }, compute, pages, wrap, K: () => K, setK: v => { K = Object.assign(K, v); }, build, init };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
