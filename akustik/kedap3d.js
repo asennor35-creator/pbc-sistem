@@ -20,6 +20,9 @@
     dak: 0x9a9a9a, atap: 0x8a6a48, lampu: 0xfff3c4, biru: 0x2346c0, kusen: 0x6b4a2f
   };
   let st = null;
+  // mode dinding saja: tanpa tahap plafon
+  const stepsOf = C => C.ceil === false ? [['Kondisi awal', 'Dinding bata existing, pintu dan jendela sudah ada.'], ...STEPS.slice(1, 6),
+    ['Kompon & tape', STEPS[7][1]], ['Sealer, cat dasar, cat finish', STEPS[8][1]]] : STEPS;
 
   function mats(T) {
     const m = {}, mk = (c, o = {}) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85, metalness: 0 }, o));
@@ -73,12 +76,17 @@
       return out;
     };
     // lantai
-    add(0, M.lantai, [-brick1, W + brick1, -3, 0, -brick1, D + brick1], { kind: 'floor' });
+    const WO = C.ceil === false, act = C.act || ['A', 'B', 'C', 'D'];
+    if (WO && !C.needD) add(0, M.lantai, [0, W, -3, 0, act.includes('A') ? -brick1 : D - 160, act.includes('A') ? 160 : D + brick1], { kind: 'floor' });
+    else add(0, M.lantai, [-brick1, W + brick1, -3, 0, -brick1, D + brick1], { kind: 'floor' });
     // dinding bata + plester (selalu ada), sudut saling menutup
     Object.values(W8).forEach(({ w }) => {
       const k = w.key, L = w.len, ext = brick1;
-      minus([-ext, 0, L + ext, H + 40], w.ops).forEach(p => wadd(0, M.bata, k, p[0], p[2], p[1], p[3], brick0 + 1.5, brick1, { kind: 'brick' }));
-      minus([-brick0, 0, L + brick0, H + 40], w.ops).forEach(p => wadd(0, M.plester, k, p[0], p[2], p[1], p[3], brick0, brick0 + 1.5, { kind: 'brick' }));
+      // mode dinding saja: dinding lama persis setinggi & sepanjang dinding kedap; sudut hanya diisi bila dinding sebelahnya ikut dikerjakan
+      const KL = { A: 'D', B: 'A', C: 'B', D: 'C' }, KR = { A: 'B', B: 'C', C: 'D', D: 'A' };
+      const eL = !WO || act.includes(KL[k]) ? 1 : 0, eR = !WO || act.includes(KR[k]) ? 1 : 0, bh = WO ? H : H + 40;
+      minus([-ext * eL, 0, L + ext * eR, bh], w.ops).forEach(p => wadd(0, M.bata, k, p[0], p[2], p[1], p[3], brick0 + 1.5, brick1, { kind: 'brick' }));
+      minus([-brick0 * eL, 0, L + brick0 * eR, bh], w.ops).forEach(p => wadd(0, M.plester, k, p[0], p[2], p[1], p[3], brick0, brick0 + 1.5, { kind: 'brick' }));
       // kusen pintu/jendela di bata
       w.ops.forEach(o => {
         const kt0 = brick0, kt1 = brick1;
@@ -115,6 +123,7 @@
       w.outs.forEach(o => { wadd(8, M.putih, k, o.u - 4, o.u + 4, o.h - 6, o.h + 6, -1.2, -0.35, { kind: 'wl' }); wadd(8, M.biru, k, o.u - 1.5, o.u + 1.5, o.h - 2, o.h + 2, -1.4, -1.2, { kind: 'wl' }); });
       w.ac.forEach(a => wadd(8, M.putih, k, a.u - 40, a.u + 40, a.h, a.h + 28, -22, -0.35, { kind: 'wl' }));
     });
+    if (WO) { items.forEach(it => { if (it.step > 6) it.step -= 1; }); return { root, items, W, D, H, M, clip }; }
     // ---- plafon ----
     const Y = H, ah = sy.ah, ih = sy.ih;
     const cadd = (mat, x0, x1, y0, y1, z0, z1, step = 6, extra) => add(step, mat, [x0, x1, y0, y1, z0, z1], Object.assign({ kind: 'ceil' }, extra || {}));
@@ -170,7 +179,7 @@
       if (m.material !== want) m.material = want;
       if (it.kind === 'roof') show = st.all;
 
-      if (it.kompon && st.step >= 8) show = false;
+      if (it.kompon && st.step >= st.S.length - 1) show = false;
       m.visible = show;
       if (show && it.step === st.step && t < 1) {
         const e = 1 - Math.pow(1 - t, 3), off = (1 - e) * 40;
@@ -211,8 +220,9 @@
     const done = new Promise(ok => { mr.onstop = ok; });
     const R = C.R, az0 = st.az, el0 = st.el, rad0 = st.rad, step0 = st.step, all0 = st.all;
     st.all = false; st.el = 0.55;
+    const STEPS = st.S, f1 = v => String(Math.round(v) / 100).replace('.', ',');
     const STEP_MS = 2600, END_MS = 2600, N = STEPS.length, TOTAL = N * STEP_MS + END_MS;
-    const sizeTxt = `${String(R.W / 100).replace('.', ',')} × ${String(R.D / 100).replace('.', ',')} m · tinggi ${String(R.H / 100).replace('.', ',')} m`;
+    const sizeTxt = C.ceil === false ? `Dinding ${C.act.map(k => f1(C.W8[k].w.len)).join(' + ')} m · tinggi ${f1(R.H)} m` : `${f1(R.W)} × ${f1(R.D)} m · tinggi ${f1(R.H)} m`;
     mr.start(500);
     const t0 = performance.now();
     await new Promise(fin => {
@@ -238,7 +248,7 @@
           g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(48, VH - 30, VW - 96, 8);
           g.fillStyle = '#F2B705'; g.fillRect(48, VH - 30, (VW - 96) * Math.min(1, t / (N * STEP_MS)), 8);
         } else {
-          g.font = '700 48px Inter, Arial, sans-serif'; g.fillText('Ruang kedap suara', 48, GH + 110);
+          g.font = '700 48px Inter, Arial, sans-serif'; g.fillText(C.ceil === false ? 'Dinding kedap suara' : 'Ruang kedap suara', 48, GH + 110);
           g.font = '400 32px Inter, Arial, sans-serif'; g.fillStyle = '#dfe6fb'; g.fillText(sizeTxt, 48, GH + 160);
           g.fillText('Konsultasi & survei gratis · WA 0857-4502-6574', 48, GH + 212);
         }
@@ -258,7 +268,7 @@
     per(st); apply(st, performance.now() + 1e6); ren.render(st.sc, cam);
     const blob = new Blob(chunks, { type: mime || 'video/webm' });
     const d = new Date(), tg = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const nm = `PBC-Animasi-Kedap-Suara-${String(R.W / 100).replace('.', ',')}x${String(R.D / 100).replace('.', ',')}-${tg}.${ext}`;
+    const nm = `PBC-Animasi-Kedap-Suara-${C.ceil === false ? 'Dinding-' + C.act.map(k => f1(C.W8[k].w.len)).join('-') + 'x' + f1(R.H) : f1(R.W) + 'x' + f1(R.D)}-${tg}.${ext}`;
     try { if (typeof window.saveFile === 'function') await window.saveFile(nm, blob); else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nm; a.click(); } info.textContent = `Video tersimpan: ${nm} (${(blob.size / 1048576).toFixed(1)} MB)`; }
     catch (e) { info.textContent = 'Video gagal disimpan: ' + (e && e.message || e); }
     btn.disabled = false; btn.textContent = label0;
@@ -267,6 +277,7 @@
   function mount(host, C, opt) {
     const T = window.THREE; if (!T) { host.innerHTML = '<p class="note">3D butuh internet untuk memuat mesin gambar.</p>'; return; }
     if (st) { try { st.ren.dispose(); } catch (e) {} cancelAnimationFrame(st.raf); clearInterval(st.play); }
+    const STEPS = stepsOf(C);
     host.innerHTML = `<div id="k3lab" style="min-height:58px;background:#f4f6fb;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:14px;line-height:1.45"></div>
       <canvas id="k3cv" style="width:100%;height:min(80vw,520px);display:block;border-radius:12px;background:#eef1f5;touch-action:none"></canvas>
       <input id="k3sl" type="range" min="0" max="${STEPS.length - 1}" value="${STEPS.length - 1}" style="width:100%;margin:10px 0 4px">
@@ -277,7 +288,7 @@
         <button class="chip ${opt.finish !== 'gelap' ? 'on' : ''}" data-fin="putih">Cat putih</button><button class="chip ${opt.finish === 'gelap' ? 'on' : ''}" data-fin="gelap">Cat gelap (studio)</button>
         <button class="chip" id="k3all">Dinding depan padat</button><button class="chip" id="k3png">Unduh gambar 3D</button>
       </div><button class="btn" id="k3vid" style="margin:4px 0 8px">Unduh video animasi</button><div id="k3vs" class="note" style="margin-bottom:6px"></div><div>
-      </div><p class="note">Geser satu jari untuk memutar, cubit dua jari untuk zoom. Dinding yang menghadap Bapak dibuat tembus pandang dan plafon dipotong setengah, supaya isi ruangan terlihat.</p>`;
+      </div><p class="note">${C.ceil === false ? 'Geser satu jari untuk memutar, cubit dua jari untuk zoom. Dinding yang membelakangi kamera dibuat tembus pandang.' : 'Geser satu jari untuk memutar, cubit dua jari untuk zoom. Dinding yang menghadap Bapak dibuat tembus pandang dan plafon dipotong setengah, supaya isi ruangan terlihat.'}</p>`;
     const cv = host.querySelector('#k3cv');
     const ren = new T.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
     ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); ren.localClippingEnabled = true;
@@ -288,14 +299,23 @@
     const b = build(T, C, opt); sc.add(b.root);
     const cam = new T.PerspectiveCamera(38, 1, 5, 20000);
     const size = Math.max(b.W, b.D, b.H);
-    st = { T, ren, sc, cam, b, step: STEPS.length - 1, t0: 0, az: 0, el: 0.55, rad: size * 2.25, cx: b.W / 2, cy: b.H * 0.36, cz: b.D / 2, all: false, vis: {}, raf: 0, play: 0, opt };
+    st = { T, ren, sc, cam, b, S: STEPS, step: STEPS.length - 1, t0: 0, az: 0, el: 0.55, rad: size * 2.25, cx: b.W / 2, cy: b.H * 0.36, cz: b.D / 2, all: false, vis: {}, raf: 0, play: 0, opt };
     // sudut awal: kamera di seberang dua dinding bersebelahan yang paling banyak pintu/jendela/titik
-    const score = k => { const w = C.W8[k].w; return w.ops.length * 3 + w.outs.length + w.ac.length; };
+    const score = k => { if (!C.W8[k]) return -9; const w = C.W8[k].w; return w.ops.length * 3 + w.outs.length + w.ac.length; };
     const pairs = [['C', 'D', 1, -1], ['B', 'C', -1, -1], ['A', 'B', -1, 1], ['D', 'A', 1, 1]];
     // [dinding1, dinding2, arah kamera x, arah kamera z]; kamera berada di sisi berlawanan
     let best = pairs[0], bs = -1;
     pairs.forEach(p => { const v = score(p[0]) + score(p[1]) + (p[0] === 'C' || p[1] === 'C' ? 0.5 : 0); if (v > bs) { bs = v; best = p; } });
     st.az = Math.atan2(best[2] * b.W * 0.9, best[3] * b.D * 1.1);
+    if (C.ceil === false && !C.needD) {
+      // satu bidang (A atau C): kamera dari dalam ruangan, menghadap dinding
+      const k = C.act[0], wl = C.W8[k].w.len, sz = Math.max(wl, b.H);
+      st.cx = b.W / 2; st.cz = k === 'A' ? 60 : b.D - 60; st.az = (k === 'A' ? 0 : Math.PI) + 0.45; st.el = 0.32; st.rad = sz * 2.0;
+    } else if (C.ceil === false) {
+      const n = { A: [0, 1], B: [-1, 0], C: [0, -1], D: [1, 0] }; let vx = 0, vz = 0;
+      C.act.forEach(k => { vx += n[k][0]; vz += n[k][1]; });
+      if (Math.abs(vx) + Math.abs(vz) > 0.01) st.az = Math.atan2(vx, vz) + 0.35;
+    }
     const lab = host.querySelector('#k3lab'), sl = host.querySelector('#k3sl');
     const setStep = s => { st.step = Math.max(0, Math.min(STEPS.length - 1, s)); st.t0 = performance.now(); sl.value = st.step; lab.innerHTML = `<b>${st.step}. ${STEPS[st.step][0]}</b><br>${STEPS[st.step][1]}`; };
     const resize = () => { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };

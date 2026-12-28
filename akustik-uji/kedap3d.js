@@ -77,13 +77,16 @@
     };
     // lantai
     const WO = C.ceil === false, act = C.act || ['A', 'B', 'C', 'D'];
-    if (WO && !C.needD) add(0, M.lantai, [-brick1, W + brick1, -3, 0, act.includes('A') ? -brick1 : D - 160, act.includes('A') ? 160 : D + brick1], { kind: 'floor' });
+    if (WO && !C.needD) add(0, M.lantai, [0, W, -3, 0, act.includes('A') ? -brick1 : D - 160, act.includes('A') ? 160 : D + brick1], { kind: 'floor' });
     else add(0, M.lantai, [-brick1, W + brick1, -3, 0, -brick1, D + brick1], { kind: 'floor' });
     // dinding bata + plester (selalu ada), sudut saling menutup
     Object.values(W8).forEach(({ w }) => {
       const k = w.key, L = w.len, ext = brick1;
-      minus([-ext, 0, L + ext, H + 40], w.ops).forEach(p => wadd(0, M.bata, k, p[0], p[2], p[1], p[3], brick0 + 1.5, brick1, { kind: 'brick' }));
-      minus([-brick0, 0, L + brick0, H + 40], w.ops).forEach(p => wadd(0, M.plester, k, p[0], p[2], p[1], p[3], brick0, brick0 + 1.5, { kind: 'brick' }));
+      // mode dinding saja: dinding lama persis setinggi & sepanjang dinding kedap; sudut hanya diisi bila dinding sebelahnya ikut dikerjakan
+      const KL = { A: 'D', B: 'A', C: 'B', D: 'C' }, KR = { A: 'B', B: 'C', C: 'D', D: 'A' };
+      const eL = !WO || act.includes(KL[k]) ? 1 : 0, eR = !WO || act.includes(KR[k]) ? 1 : 0, bh = WO ? H : H + 40;
+      minus([-ext * eL, 0, L + ext * eR, bh], w.ops).forEach(p => wadd(0, M.bata, k, p[0], p[2], p[1], p[3], brick0 + 1.5, brick1, { kind: 'brick' }));
+      minus([-brick0 * eL, 0, L + brick0 * eR, bh], w.ops).forEach(p => wadd(0, M.plester, k, p[0], p[2], p[1], p[3], brick0, brick0 + 1.5, { kind: 'brick' }));
       // kusen pintu/jendela di bata
       w.ops.forEach(o => {
         const kt0 = brick0, kt1 = brick1;
