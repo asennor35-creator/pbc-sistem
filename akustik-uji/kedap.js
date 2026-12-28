@@ -18,9 +18,14 @@
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
   // ---------- state ----------
-  let K = { sys: 'kayu', top: 'dak', lamps: [{ x: 0, z: 0, auto: 1 }], outs: [], ac: [] };
+  let K = { sys: 'kayu', top: 'dak', job: 'ruang', wsel: ['A'], lamps: [{ x: 0, z: 0, auto: 1 }], outs: [], ac: [] };
   try { const v = JSON.parse(localStorage.getItem('pbcak_kedap') || 'null'); if (v) K = Object.assign(K, v); } catch (e) {}
   const save = () => { try { localStorage.setItem('pbcak_kedap', JSON.stringify(K)); } catch (e) {} };
+  // mode "Dinding saja": hanya dinding terpilih, tanpa plafon
+  const KEYS = ['A', 'B', 'C', 'D'], WNM = { A: 'depan', B: 'kanan', C: 'belakang', D: 'kiri' }, WAPP = { A: 'F', B: 'R', C: 'B', D: 'L' };
+  const wallMode = () => K.job === 'dinding';
+  const actWalls = () => { if (!wallMode()) return KEYS.slice(); const a = KEYS.filter(k => (K.wsel || []).includes(k)); return a.length ? a : ['A']; };
+  const needD = () => { const a = actWalls(); return !wallMode() || a.includes('B') || a.includes('D') || (a.includes('A') && a.includes('C')); };
   let MODE = 'akustik';
   try { MODE = localStorage.getItem('pbcak_mode') || 'akustik'; } catch (e) {}
   let LOGO = '';
@@ -321,7 +326,8 @@
     const R = room(), sy = SYS[K.sys] || SYS.kayu, H = R.H;
     const W8 = {};
     let framePcs = [], rwPer = 0, g12p = [], g9p = [], area = 0, perim = 0, notes = [];
-    Object.values(R.walls).forEach(w => {
+    const act = actWalls(), WO = wallMode();
+    Object.values(R.walls).filter(w => act.includes(w.key)).forEach(w => {
       const lay = wallLayout(w.len, H), gd = lay.gd, gl = lay.gl;
       const fr = frame(w, H, sy, lay.xj, lay.yj), cav = cavities(w, H, sy, fr);
       W8[w.key] = { w, fr, cav, gd, gl };
@@ -341,14 +347,18 @@
     const g = ceilLayers(R.W, R.D), cf = ceilFrame(R, sy, g);
     const cg12 = g.g12.map(r => ({ w: r.x1 - r.x0, h: r.z1 - r.z0 })), cg9 = g.g9.map(r => ({ w: r.x1 - r.x0, h: r.z1 - r.z0 }));
     // lampu dekat balok anak
-    R.lamps.forEach((l, i) => { const near = [g.g12, g.g9].some(rs => [...joints(rs, 'x0', 'x1', R.W).map(j => Math.abs(j - l.x)), ...joints(rs, 'z0', 'z1', R.D).map(j => Math.abs(j - l.z))].some(d => d < 15)); if (near) notes.push(`Lampu ${i + 1} terlalu dekat sambungan gypsum plafon — geser minimal 15 cm dari sambungan.`); });
-    R.lamps.forEach((l, i) => { const d = Math.min(...cf.anak.map(a => Math.abs(a - l.x))); if (d < 8) notes.push(`Lampu ${i + 1} terlalu dekat balok anak (${fmt(d)} cm) — geser minimal 8 cm supaya lubang tidak memotong rangka.`); });
+    if (!WO) R.lamps.forEach((l, i) => { const near = [g.g12, g.g9].some(rs => [...joints(rs, 'x0', 'x1', R.W).map(j => Math.abs(j - l.x)), ...joints(rs, 'z0', 'z1', R.D).map(j => Math.abs(j - l.z))].some(d => d < 15)); if (near) notes.push(`Lampu ${i + 1} terlalu dekat sambungan gypsum plafon — geser minimal 15 cm dari sambungan.`); });
+    if (!WO) R.lamps.forEach((l, i) => { const d = Math.min(...cf.anak.map(a => Math.abs(a - l.x))); if (d < 8) notes.push(`Lampu ${i + 1} terlalu dekat balok anak (${fmt(d)} cm) — geser minimal 8 cm supaya lubang tidak memotong rangka.`); });
     const ceilA = R.W * R.D;
     const rwCeil = Math.ceil(ceilA / (60 * 120) * 1.05);
     const anakLen = cf.anak.length * R.D, indLen = cf.ind.length * R.W;
     const ceilBars = cutBars([...cf.anak.map(() => R.D), ...cf.ind.map(() => R.W)], sy.BAR);
+    const AW = act.map(k => W8[k].w), outsA = AW.flatMap(w => w.outs), nAc = AW.reduce((a, w) => a + w.ac.length, 0);
+    const iso = AW.reduce((a, w) => a + 2 * w.len, 0), sealWall = Math.ceil(AW.reduce((a, w) => a + (2 * w.len + 2 * H) * 2, 0) / 1200);
     return { R, sy, W8, cut, rwPer, rwWall: rwPer * 2, g12: packSheets(g12p), g9: packSheets(g9p), area, perim, g, cf,
-      cg12: packSheets(cg12), cg9: packSheets(cg9), t12: packSheets([...g12p, ...cg12]), t9: packSheets([...g9p, ...cg9]), rwCeil, anakLen, indLen, ceilBars, ceilA, notes };
+      cg12: packSheets(cg12), cg9: packSheets(cg9), t12: WO ? packSheets(g12p) : packSheets([...g12p, ...cg12]), t9: WO ? packSheets(g9p) : packSheets([...g9p, ...cg9]),
+      rwCeil, anakLen, indLen, ceilBars, ceilA, notes, act, wallOnly: WO, ceil: !WO, needD: needD(), iso, sealWall,
+      nStop: outsA.filter(o => o.t !== 'saklar').length, nSak: outsA.filter(o => o.t === 'saklar').length, nAc };
   }
 
   // ---------- halaman ----------
@@ -363,8 +373,9 @@
     p.line(x0, 42, 412, 42, INK, 0.3);
     p.text(x0 + 39, 50, 'PROYEK / PROJECT', 2.6, INK, 'middle', 700);
     p.line(x0, 54, 412, 54, INK, 0.3);
-    p.text(x0 + 39, 64, esc(R.name || 'Ruang Kedap Suara').slice(0, 34), 3.6, INK, 'middle', 600);
-    p.text(x0 + 39, 69.5, `${fmt(R.W / 100)} × ${fmt(R.D / 100)} m · tinggi ${fmt(R.H / 100)} m`, 3.0, INK, 'middle');
+    p.text(x0 + 39, 64, esc(R.name || (C.wallOnly ? 'Dinding Kedap Suara' : 'Ruang Kedap Suara')).slice(0, 34), 3.6, INK, 'middle', 600);
+    if (C.wallOnly) p.text(x0 + 39, 69.5, `Dinding ${C.act.map(k => k + ' ' + fmt(C.W8[k].w.len / 100) + ' m').join(' · ')} · tinggi ${fmt(R.H / 100)} m`, C.act.length > 2 ? 2.2 : 2.7, INK, 'middle');
+    else p.text(x0 + 39, 69.5, `${fmt(R.W / 100)} × ${fmt(R.D / 100)} m · tinggi ${fmt(R.H / 100)} m`, 3.0, INK, 'middle');
     p.text(x0 + 39, 75, C.sy.nm + ' · standar PBC', 2.4, BLUE, 'middle', 600);
     let y = 84;
     const d = new Date(), tg = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
@@ -386,6 +397,10 @@
   const NOTE = ['Ruang di dalam ruang: rangka berdiri', 'sendiri, berjarak 2–3 cm dari dinding lama.', 'Sekrup gypsum hanya ke rangka,',
     'tidak boleh tembus ke dinding lama.', 'Semua pinggiran &amp; sambungan diberi', 'sealant akustik, tanpa celah.',
     'Sambungan lapis dalam &amp; luar tidak', 'boleh segaris (lapis luar digeser).', 'Dus stop kontak, saklar &amp; lampu', 'diberi kotak kedap di belakangnya.'];
+  const NOTE_D = ['Rangka berdiri sendiri, berjarak 2–3 cm', 'dari dinding lama; tumpuan atas &amp; bawah', 'diberi karet peredam.', 'Sekrup gypsum hanya ke rangka,',
+    'tidak boleh tembus ke dinding lama.', 'Semua pinggiran &amp; sambungan diberi', 'sealant akustik, tanpa celah.',
+    'Sambungan lapis dalam &amp; luar tidak', 'boleh segaris (lapis luar digeser).', 'Dus stop kontak &amp; saklar diberi kotak kedap.'];
+  const noteOf = C => C.wallOnly ? NOTE_D : NOTE;
 
   // symbol stop kontak / saklar / AC pada tampak
   function drawFixtures(p, w, X, Y, s, full) {
@@ -409,7 +424,7 @@
   function pageWall(C, key, idx) {
     const { W8, sy, R } = C, H = R.H, { w, fr, gd, gl } = W8[key], L = w.len, SW = sy.SW;
     const p = new P();
-    titleBlock(p, C, `K-2${String(idx).padStart(2, '0')}`, [w.name.toUpperCase(), 'RANGKA &amp; GYPSUM'], NOTE, `2.${idx}`);
+    titleBlock(p, C, `K-2${String(idx).padStart(2, '0')}`, [w.name.toUpperCase(), 'RANGKA &amp; GYPSUM'], noteOf(C), `2.${idx}`);
     const n = pickScale(L, H, 128, 90), s = 10 / n;
     const cells = [[12, 14], [174, 14], [12, 150], [174, 150]];
     const titles = [['1', 'TAMPAK / ELEVATION'], ['2', sy.nm.toUpperCase()], ['3', 'GYPSUM LAPIS DALAM 12 mm'], ['4', 'GYPSUM LAPIS LUAR 9 mm']];
@@ -514,7 +529,72 @@
     hchain(p, [0, 15, 17.5, 17.5 + sy.SD, 19.6 + sy.SD], y0 - 3, v => ox + v * d, RED, true, 2);
   }
 
+  // denah untuk mode dinding saja: hanya dinding terpilih yang diberi lapisan kedap
+  function planWalls(p, C) {
+    const { R, sy } = C, T = 2.1 + sy.SD + 2.5 + 15, W = R.W, D = R.D;
+    const LAY = [[0, 0.9, '#9DBBE3'], [0.9, 2.1, '#BFD3EE'], [2.1, 2.1 + sy.SD, '#FCE7A8'], [2.1 + sy.SD, 4.6 + sy.SD, '#ffffff'], [4.6 + sy.SD, T, '#d9d9d9']];
+    const tw = (k, u0, u1, t0, t1) => k === 'A' ? [u0, u1, -t1, -t0] : k === 'B' ? [W + t0, W + t1, u0, u1] : k === 'C' ? [W - u1, W - u0, D + t0, D + t1] : [-t1, -t0, D - u1, D - u0];
+    const IN = { A: [0, 1], B: [-1, 0], C: [0, -1], D: [1, 0] };
+    const rs = [];
+    C.act.forEach(k => {
+      const w = C.W8[k].w;
+      LAY.forEach(([a, b, f]) => rs.push([tw(k, 0, w.len, a, b), INK, f]));
+      w.ops.forEach(o => rs.push([tw(k, o.u0, o.u1, -0.2, T + 0.4), INK, o.t === 'door' ? '#ffffff' : '#cfe4f7']));
+    });
+    const xs = rs.flatMap(r => [r[0][0], r[0][1]]), zs = rs.flatMap(r => [r[0][2], r[0][3]]);
+    if (C.needD) { xs.push(0, W); zs.push(0, D); }
+    else { if (C.act.includes('A')) zs.push(60); if (C.act.includes('C')) zs.push(D - 60); }
+    const mnx = Math.min(...xs), mxx = Math.max(...xs), mnz = Math.min(...zs), mxz = Math.max(...zs);
+    const n = pickScale(mxx - mnx + 40, mxz - mnz + 40, 160, 150), s = 10 / n;
+    const ox = 22 + (172 - (mxx - mnx) * s) / 2 - mnx * s, oy = 34 + (165 - (mxz - mnz) * s) / 2 - mnz * s;
+    const X = v => ox + v * s, Z = v => oy + v * s;
+    p.text(25, 21.2, '1 : ' + n, 2.1, GR);
+    if (C.needD) p.rect(X(0), Z(0), W * s, D * s, GR, 0.2, 'none', '1.2 1');
+    rs.forEach(([b, c, f]) => p.rect(X(b[0]), Z(b[2]), (b[1] - b[0]) * s, (b[3] - b[2]) * s, c, 0.25, f));
+    const at = (k, u, t) => { const b = tw(k, u, u, t, t); return [X(b[0]), Z(b[2])]; };
+    C.act.forEach(k => {
+      const w = C.W8[k].w, [ix, iz] = IN[k];
+      w.outs.forEach(o => { const [x, y] = at(k, o.u, 0); p.circ(x + ix * 2.2, y + iz * 2.2, 1.3, BLUE, 0.3, '#fff'); p.text(x + ix * 2.2, y + iz * 2.2 + 0.7, o.t === 'saklar' ? 'S' : 'K', 1.5, BLUE, 'middle', 700); });
+      w.ac.forEach(o => { const [x, y] = at(k, o.u, 0); p.rect(x + ix * 3 - 4, y + iz * 3 - 1.6, 8, 3.2, BLUE, 0.3, '#fff', '1 0.6'); p.text(x + ix * 3, y + iz * 3 + 0.8, 'AC', 1.6, BLUE, 'middle', 700); });
+      const [lx, ly] = at(k, w.len / 2, T), lab = `${k} · ${WNM[k].toUpperCase()}`;
+      if (k === 'A') p.text(lx, ly - 3, lab, 2.4, INK, 'middle', 700);
+      if (k === 'C') p.text(lx, ly + 5, lab, 2.4, INK, 'middle', 700);
+      if (k === 'B') p.text(lx + 3, ly, lab, 2.4, INK, 'middle', 700, 90);
+      if (k === 'D') p.text(lx - 3, ly, lab, 2.4, INK, 'middle', 700, -90);
+      if (k === 'A') hchain(p, [0, W], Z(0) + 7, X, RED, false);
+      if (k === 'C') hchain(p, [0, W], Z(D) - 7, X, RED, true);
+      if (k === 'B') vchain(p, [0, D], X(W) - 7, v => Z(v), RED, true);
+      if (k === 'D') vchain(p, [0, D], X(0) + 7, v => Z(v), RED, false);
+    });
+    if (!C.needD) { const k = C.act[0]; p.text(X(W / 2), k === 'A' ? Z(0) + 19 : Z(D) - 17, 'sisi dalam ruangan', 2.2, GR, 'middle', 600); }
+  }
+
+  function page1W(C) {
+    const p = new P(), { R } = C;
+    titleBlock(p, C, 'K-100', ['DENAH &amp; LAPISAN', 'DINDING KEDAP SUARA'], NOTE_D, '1.0');
+    viewLabel(p, 14, 18, '1', 'DENAH / FLOOR PLAN', '');
+    planWalls(p, C);
+    let ly = 226;
+    [['#FCE7A8', 'Dinding kedap (rangka + rockwool + 2 lapis gypsum)'], ['#d9d9d9', 'Dinding lama'], ['#cfe4f7', 'Jendela'], ['#ffffff', 'Pintu']].forEach(([f, t]) => { p.rect(20, ly - 2.4, 6, 3, INK, 0.25, f); p.text(28, ly, t, 2.2); ly += 4.6; });
+    p.circ(23, ly - 1, 1.3, BLUE, 0.3, '#fff'); p.text(28, ly, 'K = stop kontak · S = saklar · AC = titik AC', 2.2);
+    viewLabel(p, 206, 18, '2', 'LAPISAN DINDING / WALL BUILD-UP', '1 : 5');
+    wallLayers(p, C, 214, 40);
+    const tx = 206; let y = 130;
+    p.text(tx, y, 'RINGKASAN PEKERJAAN', 2.8, INK, 'start', 700); y += 6;
+    const rows = [['Dinding dikerjakan', C.act.map(k => `${k} (${WNM[k]}) ${fmt(C.W8[k].w.len / 100)} m`).join(' · ')],
+      ['Tinggi dinding', `${fmt(R.H / 100)} m`],
+      ['Luas dinding bersih', `${fmt(C.area / 10000)} m² (dikurangi pintu &amp; jendela)`],
+      ['Sistem rangka', C.sy.nm + ', as-ke-as 60 cm'], ['Peredam', C.sy.rwlab],
+      ['Gypsum', 'Akustik 12 mm (dalam) + 9 mm (luar)'],
+      ['Tumpuan rangka', 'Karet peredam di atas &amp; bawah'], ['Plafon', 'Tidak termasuk pekerjaan ini'],
+      ['Stop kontak / saklar', `${C.nStop} / ${C.nSak}`], ['Titik AC', `${C.nAc}`]];
+    rows.forEach(([k, v], i) => { p.rect(tx, y, 118, 6.2, INK, 0.15, i % 2 ? '#F4F7FB' : '#fff'); p.text(tx + 2, y + 4.2, k, 2.2, INK, 'start', 600); p.text(tx + 44, y + 4.2, v, C.act.length > 2 && i === 0 ? 1.8 : 2.2); y += 6.2; });
+    if (C.notes.length) { y += 6; p.text(tx, y, 'PERLU DICEK', 2.6, RED, 'start', 700); C.notes.slice(0, 6).forEach(t => { y += 4.4; p.text(tx, y, '• ' + esc(t).slice(0, 95), 1.9, RED); }); }
+    return p.svg();
+  }
+
   function page1(C) {
+    if (C.wallOnly) return page1W(C);
     const p = new P(), { R } = C;
     titleBlock(p, C, 'K-100', ['DENAH &amp; LAPISAN', 'RUANG KEDAP SUARA'], NOTE, '1.0');
     viewLabel(p, 14, 18, '1', 'DENAH / FLOOR PLAN', '');
@@ -647,7 +727,65 @@
     p.text(X(L / 2), Y(H / 2), `Ruang ${fmt(R.W)} × ${fmt(R.D)} · tinggi bersih ${fmt(R.H)}`, 2.2, GR, 'middle');
   }
 
+  // potongan tegak satu dinding (mode dinding saja), skala ~1:15
+  function sectionWall(p, C, ox, oy, s) {
+    const { R, sy } = C, H = R.H, SD = sy.SD, SW = sy.SW, KAYU = K.sys === 'kayu';
+    const F = 19.6 + SD, X = v => ox + v * s, Y = v => oy - v * s;
+    p.rect(X(-8), Y(0), (F + 68) * s, 10 * s, INK, 0.3, '#d9d9d9');
+    p.rect(X(-8), Y(H + 12), (F + 68) * s, 12 * s, INK, 0.3, '#c4c4c4');
+    p.rect(X(0), Y(H), 15 * s, H * s, INK, 0.3, '#d9d9d9');
+    p.rect(X(17.5), Y(H), SD * s, H * s, INK, 0.3, '#FCE7A8');
+    p.rect(X(17.5), Y(SW), SD * s, SW * s, INK, 0.3, KAYU ? '#E2C691' : '#BFC7D0');
+    p.rect(X(17.5), Y(H), SD * s, SW * s, INK, 0.3, KAYU ? '#E2C691' : '#BFC7D0');
+    p.add(`<rect x="${X(17.5).toFixed(2)}" y="${(Y(0) - 0.5).toFixed(2)}" width="${(SD * s).toFixed(2)}" height="0.5" fill="${RED}"/>`);
+    p.add(`<rect x="${X(17.5).toFixed(2)}" y="${Y(H).toFixed(2)}" width="${(SD * s).toFixed(2)}" height="0.5" fill="${RED}"/>`);
+    p.rect(X(17.5 + SD), Y(H - 0.5), 1.2 * s, (H - 1) * s, INK, 0.25, '#BFD3EE');
+    p.rect(X(18.7 + SD), Y(H - 0.5), 0.9 * s, (H - 1) * s, INK, 0.25, '#9DBBE3');
+    [[0, 0.5], [H - 0.5, H]].forEach(([a, b]) => p.add(`<rect x="${X(17.5 + SD).toFixed(2)}" y="${Y(b).toFixed(2)}" width="${(2.1 * s).toFixed(2)}" height="${Math.max(0.4, (b - a) * s).toFixed(2)}" fill="${RED}"/>`));
+    hchain(p, [0, 15, 17.5, 17.5 + SD, F], Y(H + 12) - 4, X, RED, true, 1.8);
+    vchain(p, [0, H], X(F + 60), Y, RED, false);
+    p.text(X(F + 30), Y(H / 2), 'sisi dalam', 2.0, GR, 'middle', 600, -90);
+    const pts = [[[X(F + 20), Y(H + 6)], 'Plafon / dak existing'], [[X(17.5 + SD / 2), Y(H) + 0.3], 'Karet peredam + sealant (tumpuan atas)'],
+      [[X(17.5 + SD / 2), Y(H - SW / 2)], 'Balok atas rangka'], [[X(7.5), Y(H * 0.7)], 'Dinding lama (bata)'],
+      [[X(16.2), Y(H * 0.6)], 'Celah 2,5 cm (rangka tidak menempel)'], [[X(17.5 + SD / 2), Y(H * 0.5)], sy.nm + ' + ' + sy.rwlab],
+      [[X(17.5 + SD + 0.6), Y(H * 0.4)], 'Gypsum akustik 12 mm (lapis dalam)'], [[X(18.7 + SD + 0.45), Y(H * 0.3)], 'Gypsum akustik 9 mm (lapis luar)'],
+      [[X(17.5 + SD + 1), Y(0.3)], 'Sealant akustik di tepi bawah'], [[X(17.5 + SD / 2), Y(SW / 2)], 'Balok bawah rangka'],
+      [[X(17.5 + SD / 2), Y(0) - 0.3], 'Karet peredam (tumpuan bawah)'], [[X(F + 30), Y(-5)], 'Lantai existing']];
+    const lx = X(F + 68) + 6; let last = -1e9;
+    pts.sort((a, b) => a[0][1] - b[0][1]).forEach(([[px, py], t]) => { const ty = Math.max(py, last + 5.2); last = ty; p.line(px, py, lx - 1.5, ty - 0.8, RED, 0.2); p.circ(px, py, 0.5, RED, 0.1, RED); p.text(lx, ty, t, 2.1, RED); });
+  }
+
+  function page4W(C) {
+    const p = new P(), { R, sy } = C, kayu = K.sys === 'kayu';
+    titleBlock(p, C, 'K-301', ['POTONGAN &amp;', 'KEBUTUHAN MATERIAL'], ['Jumlah material sudah termasuk sisa', 'potong (dihitung dari pola potong).', 'Plafon tidak termasuk pekerjaan ini.', 'Tinggi dinding diukur ulang saat survei.', 'Harga dihitung terpisah dari', 'Database Harga Material PBC.'], '3.0');
+    const n = pickScale(F_W(C) + 76, R.H + 34, 62, 222), s = 10 / n;
+    viewLabel(p, 14, 18, '1', 'POTONGAN DINDING / WALL SECTION', '1 : ' + n);
+    sectionWall(p, C, 22, 40 + (R.H + 12) * s, s);
+    const tx = 168, ty = 24;
+    viewLabel(p, tx - 2, 18, '2', 'KEBUTUHAN MATERIAL', '');
+    p.text(tx, ty + 8, `DINDING ${fmt(C.area / 10000)} m² · ${C.act.length} bidang · tinggi ${fmt(R.H / 100)} m`, 2.4, INK, 'start', 700);
+    const cw = [62, 36, 64]; const xs = [tx]; cw.forEach(c => xs.push(xs[xs.length - 1] + c));
+    const rows = [
+      [sy.mat, `${C.cut.bars.length} ${sy.bar}`, `${C.cut.pcs.length} potongan rangka dinding`],
+      [kayu ? 'Rockwool 50 mm D60' : 'Rockwool 50 mm D60 (lapis 1)', `${C.rwPer * (kayu ? 2 : 1)} lbr 60×120`, kayu ? '2 lapis × ' + C.rwPer + ' lembar' : C.rwPer + ' lembar'],
+      ...(kayu ? [] : [['Rockwool 25 mm D60 (lapis 2)', `${C.rwPer} lbr 60×120`, 'Rongga kanal C 7,5 cm']]),
+      ['Gypsum akustik 12 mm', `${C.t12} lbr 120×240`, 'Lapis dalam (sisa potong dipakai ulang)'],
+      ['Gypsum akustik 9 mm', `${C.t9} lbr 120×240`, 'Lapis luar (sisa potong dipakai ulang)'],
+      ['Karet peredam tumpuan rangka', `${fmt(C.iso / 100)} m'`, 'Di bawah balok bawah &amp; atas balok atas'],
+      ['Sealant akustik', `${C.sealWall} tube`, 'Keliling tiap dinding, 2 lapis (±12 m/tube)'],
+      ['Kotak kedap stop kontak / saklar', `${C.nStop + C.nSak} buah`, 'Di belakang dus dinding'],
+      ['Kompon + tape, sealer, cat', `${fmt(C.area / 10000)} m²`, 'Cat dasar + cat finish 2 lapis']];
+    let y = ty + 12;
+    p.rect(tx, y, xs[3] - tx, 6.2, INK, 0.25, BLUE);
+    ['Material', 'Jumlah', 'Keterangan'].forEach((h, j) => p.text(xs[j] + 2, y + 4.3, h, 2.2, '#fff', 'start', 600)); y += 6.2;
+    rows.forEach((r, i) => { p.rect(tx, y, xs[3] - tx, 6.6, INK, 0.15, i % 2 ? '#F4F7FB' : '#fff'); r.forEach((v, j) => p.text(xs[j] + 1.6, y + 4.5, v, 1.95, INK, 'start', j === 0 ? 600 : 400)); y += 6.6; });
+    xs.forEach(x => p.line(x, ty + 12, x, y, INK, 0.2));
+    return p.svg();
+  }
+  const F_W = C => 19.6 + C.sy.SD;
+
   function page4(C) {
+    if (C.wallOnly) return page4W(C);
     const p = new P(), { R, sy } = C;
     titleBlock(p, C, 'K-401', ['POTONGAN &amp;', 'KEBUTUHAN MATERIAL'], ['Jumlah material sudah termasuk sisa', 'potong (dihitung dari pola potong).', 'Jarak plafon ke dak / rangka atap', 'diukur ulang saat survei.', 'Harga dihitung terpisah dari', 'Database Harga Material PBC.'], '4.0');
     const top = (K.top === 'dak' ? R.H + 65 : R.H + 30 + Math.max(80, R.W * 0.35));
@@ -680,13 +818,18 @@
   }
 
   function pages(C) {
+    if (C.wallOnly) return [page1(C), ...C.act.map((k, i) => pageWall(C, k, i + 1)), page4(C)];
     return [page1(C), ...['A', 'B', 'C', 'D'].map((k, i) => pageWall(C, k, i + 1)), page3(C), page4(C)];
+  }
+  function pageNames(C) {
+    if (C.wallOnly) return ['1.0 · Denah &amp; lapisan', ...C.act.map((k, i) => `2.${i + 1} · Dinding ${k} (${WNM[k]})`), '3.0 · Potongan &amp; material'];
+    return ['1.0 · Denah &amp; lapisan', '2.1 · Dinding A (depan)', '2.2 · Dinding B (kanan)', '2.3 · Dinding C (belakang)', '2.4 · Dinding D (kiri)', '3.0 · Plafon', '4.0 · Potongan &amp; material'];
   }
   const wrap = body => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297" width="420mm" height="297mm"><rect width="420" height="297" fill="#fff"/>${body}</svg>`;
 
   // ---------- UI ----------
   const $ = id => document.getElementById(id);
-  const wallOpts = v => [['F', 'A · Depan'], ['R', 'B · Kanan'], ['B', 'C · Belakang'], ['L', 'D · Kiri']].map(([k, t]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${t}</option>`).join('');
+  const wallOpts = v => [['F', 'A · Depan'], ['R', 'B · Kanan'], ['B', 'C · Belakang'], ['L', 'D · Kiri']].filter(([k]) => k === v || actWalls().some(a => WAPP[a] === k)).map(([k, t]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${t}</option>`).join('');
   const num = (v, d) => { v = parseFloat(String(v).replace(',', '.')); return isFinite(v) ? v : d; };
 
   function renderCard() {
@@ -698,25 +841,46 @@
     };
     c.innerHTML = `<div class="num">KEDAP SUARA</div><h2>Gambar kerja kedap suara</h2>
       <p class="sub">Ukuran ruang, pintu dan jendela diambil dari isian di atas. Jarak titik diukur sama seperti jendela/pintu: dari sudut kiri (dinding depan/belakang) atau dari dinding depan (dinding kiri/kanan), ke tengah titik.</p>
+      <label>Jenis pekerjaan</label><div class="chips" style="margin-bottom:10px">${[['ruang', 'Ruangan penuh'], ['dinding', 'Dinding saja']].map(([k, t]) => `<button class="chip seri ${(K.job || 'ruang') === k ? 'on' : ''}" data-job="${k}">${t}</button>`).join('')}</div>
+      ${wallMode() ? `<label>Dinding yang dikerjakan (boleh lebih dari satu)</label><div class="chips" style="margin-bottom:6px">${KEYS.map(k => `<button class="chip seri ${actWalls().includes(k) ? 'on' : ''}" data-ws="${k}">${k} · ${WNM[k][0].toUpperCase() + WNM[k].slice(1)}</button>`).join('')}</div>
+      <p class="note" style="margin:0 0 12px">${wallHint()}</p>` : ''}
       <label>Sistem rangka</label><div class="chips" style="margin-bottom:10px">${[['kayu', 'Kayu 5/10'], ['kanalc', 'Kanal C75']].map(([k, t]) => `<button class="chip seri ${K.sys === k ? 'on' : ''}" data-sys="${k}">${t}</button>`).join('')}</div>
-      <label>Plafon digantung ke</label><div class="chips" style="margin-bottom:10px">${[['dak', 'Dak beton'], ['atap', 'Rangka atap']].map(([k, t]) => `<button class="chip seri ${K.top === k ? 'on' : ''}" data-top="${k}">${t}</button>`).join('')}</div>
-      <h3>Titik lampu plafon</h3><div class="ops">${K.lamps.map((o, i) => row('lamps', o, i)).join('') || '<p class="note">Belum ada titik lampu.</p>'}<button class="btn ghost sm" data-add="lamps">+ Titik lampu</button></div>
+      ${wallMode() ? '' : `<label>Plafon digantung ke</label><div class="chips" style="margin-bottom:10px">${[['dak', 'Dak beton'], ['atap', 'Rangka atap']].map(([k, t]) => `<button class="chip seri ${K.top === k ? 'on' : ''}" data-top="${k}">${t}</button>`).join('')}</div>
+      <h3>Titik lampu plafon</h3><div class="ops">${K.lamps.map((o, i) => row('lamps', o, i)).join('') || '<p class="note">Belum ada titik lampu.</p>'}<button class="btn ghost sm" data-add="lamps">+ Titik lampu</button></div>`}
       <h3>Stop kontak &amp; saklar</h3><div class="ops">${K.outs.map((o, i) => row('outs', o, i)).join('') || '<p class="note">Belum ada.</p>'}<button class="btn ghost sm" data-add="outs">+ Stop kontak / saklar</button></div>
       <h3>Titik AC</h3><div class="ops">${K.ac.map((o, i) => row('ac', o, i)).join('') || '<p class="note">Belum ada.</p>'}<button class="btn ghost sm" data-add="ac">+ Titik AC</button></div>
       <button class="btn" id="kdGo">Buat gambar kerja</button>`;
     c.querySelectorAll('[data-sys]').forEach(b => b.onclick = () => { readK(); K.sys = b.dataset.sys; save(); renderCard(); });
     c.querySelectorAll('[data-top]').forEach(b => b.onclick = () => { readK(); K.top = b.dataset.top; save(); renderCard(); });
+    c.querySelectorAll('[data-job]').forEach(b => b.onclick = () => { readK(); K.job = b.dataset.job; save(); renderCard(); bodyFlags(); $('kedapOut').innerHTML = ''; });
+    c.querySelectorAll('[data-ws]').forEach(b => b.onclick = () => {
+      readK(); const k = b.dataset.ws, a = actWalls();
+      K.wsel = a.includes(k) ? (a.length > 1 ? a.filter(x => x !== k) : a) : KEYS.filter(x => x === k || a.includes(x));
+      const first = WAPP[K.wsel[0]];
+      [K.outs, K.ac].forEach(l => l.forEach(o => { if (!K.wsel.some(x => WAPP[x] === o.wall)) o.wall = first; }));
+      save(); renderCard(); bodyFlags(); $('kedapOut').innerHTML = '';
+    });
     c.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
       readK(); const g = b.dataset.add;
       if (g === 'lamps') K.lamps.push({ auto: 0, x: 1, z: 1 });
-      if (g === 'outs') K.outs.push({ t: 'stop', wall: 'F', pos: 0.5, h: 0.3 });
-      if (g === 'ac') K.ac.push({ wall: 'B', pos: 1.5, h: 2.2 });
+      const w0 = wallMode() ? WAPP[actWalls()[0]] : null;
+      if (g === 'outs') K.outs.push({ t: 'stop', wall: w0 || 'F', pos: 0.5, h: 0.3 });
+      if (g === 'ac') K.ac.push({ wall: w0 || 'B', pos: 1.5, h: 2.2 });
       save(); renderCard();
     });
     c.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { readK(); const r = b.closest('.oprow'); K[r.dataset.g].splice(+r.dataset.i, 1); save(); renderCard(); });
     c.querySelectorAll('select[data-k="auto"]').forEach(s => s.onchange = () => { readK(); renderCard(); });
     $('kdGo').onclick = () => { readK(); build(); setTimeout(() => $('kedapOut').scrollIntoView({ behavior: 'smooth' }), 60); };
   }
+  function wallHint() {
+    const a = actWalls(), ac = a.filter(k => k === 'A' || k === 'C'), bd = a.filter(k => k === 'B' || k === 'D');
+    let t;
+    if (!bd.length) t = 'Isi <b>Lebar</b> = panjang dinding dan <b>Tinggi</b> = tinggi dinding di bagian atas. Isian Panjang disembunyikan karena tidak dipakai.';
+    else if (!ac.length) t = 'Isi <b>Panjang</b> = panjang dinding dan <b>Tinggi</b> = tinggi dinding di bagian atas.';
+    else t = `Dinding ${ac.join(' &amp; ')} memakai isian <b>Lebar</b>, dinding ${bd.join(' &amp; ')} memakai isian <b>Panjang</b>.`;
+    return t + ' Pintu, jendela, stop kontak dan AC hanya dihitung di dinding yang dipilih. Plafon tidak ikut dikerjakan.';
+  }
+  function bodyFlags() { document.body.classList.toggle('kdnoD', MODE === 'kedap' && wallMode() && !needD()); }
   function readK() {
     document.querySelectorAll('#kedapCard .oprow.kd').forEach(r => {
       const g = r.dataset.g, i = +r.dataset.i, o = K[g][i], v = k => { const e = r.querySelector(`[data-k="${k}"]`); return e ? e.value : null; };
@@ -732,8 +896,9 @@
     try { if (typeof window.readInput === 'function') window.readInput(); } catch (e) {}
     const C = compute(); const pg = pages(C); LAST = { C, pg };
     const out = $('kedapOut');
-    const names = ['1.0 · Denah &amp; lapisan', '2.1 · Dinding A (depan)', '2.2 · Dinding B (kanan)', '2.3 · Dinding C (belakang)', '2.4 · Dinding D (kiri)', '3.0 · Plafon', '4.0 · Potongan &amp; material'];
-    out.innerHTML = `<section class="card"><div class="num">HASIL</div><h2>Gambar kerja · ${fmt(C.R.W / 100)} × ${fmt(C.R.D / 100)} × ${fmt(C.R.H / 100)} m</h2>
+    const names = pageNames(C);
+    const head = C.wallOnly ? `Gambar kerja dinding · ${C.act.map(k => `${k} ${fmt(C.W8[k].w.len / 100)} m`).join(' + ')} · tinggi ${fmt(C.R.H / 100)} m` : `Gambar kerja · ${fmt(C.R.W / 100)} × ${fmt(C.R.D / 100)} × ${fmt(C.R.H / 100)} m`;
+    out.innerHTML = `<section class="card"><div class="num">HASIL</div><h2>${head}</h2>
       <p class="sub">${C.sy.nm} · ${C.t12} lembar gypsum 12 mm · ${C.t9} lembar gypsum 9 mm · ${C.cut.bars.length} ${C.sy.bar} rangka dinding</p>
       ${C.notes.length ? `<div class="prob"><b>Perlu dicek</b><span>${C.notes.map(esc).join('<br>')}</span></div>` : ''}
       <h3>Animasi 3D tahapan pemasangan</h3><div id="kd3d"></div>
@@ -756,7 +921,7 @@
       await window.loadJS('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
       const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'mm', format: 'a3', orientation: 'landscape' });
       for (let i = 0; i < LAST.pg.length; i++) { if (i) doc.addPage('a3', 'landscape'); doc.addImage(await svgToJpeg(wrap(LAST.pg[i]), 3300), 'JPEG', 0, 0, 420, 297); }
-      const R = LAST.C.R, nm = ('PBC-Kedap-Suara-' + (R.name || `${fmt(R.W / 100)}x${fmt(R.D / 100)}`) + '-' + new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10)).replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-') + '.pdf';
+      const R = LAST.C.R, CC = LAST.C, nm = ('PBC-Kedap-Suara-' + (R.name || (CC.wallOnly ? 'Dinding-' + CC.act.map(k => fmt(CC.W8[k].w.len / 100)).join('-') + 'x' + fmt(R.H / 100) : `${fmt(R.W / 100)}x${fmt(R.D / 100)}`)) + '-' + new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10)).replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-') + '.pdf';
       const blob = doc.output('blob');
       if (typeof window.saveFile === 'function') await window.saveFile(nm, blob); else doc.save(nm);
     } catch (e) { alert('PDF gagal dibuat: ' + (e && e.message || e)); }
@@ -770,13 +935,14 @@
     document.body.classList.toggle('kdmode', k);
     $('kedapCard').style.display = k ? '' : 'none'; $('kedapOut').style.display = k ? '' : 'none';
     if (k) renderCard();
+    bodyFlags();
   }
 
   function init() {
     const main = document.querySelector('main'); if (!main || $('kdTabs')) return;
     const st = document.createElement('style');
     // mode kedap: sembunyikan bagian khusus acoustic treatment (fungsi ruang, lantai, keluhan, panel, bass trap, tombol analisis)
-    st.textContent = 'body.kdmode #ugCard,body.kdmode #out,body.kdmode #inputCard>:nth-child(7),body.kdmode #inputCard>:nth-child(8),body.kdmode #inputCard>:nth-child(n+11){display:none!important}';
+    st.textContent = 'body.kdmode #ugCard,body.kdmode #out,body.kdmode #inputCard>:nth-child(7),body.kdmode #inputCard>:nth-child(8),body.kdmode #inputCard>:nth-child(n+11){display:none!important}body.kdnoD #inputCard .field:has(#i_D){display:none!important}';
     document.head.appendChild(st);
     const tabs = document.createElement('div'); tabs.id = 'kdTabs'; tabs.className = 'tabs'; tabs.style.margin = '0 0 12px';
     tabs.innerHTML = '<button data-m="akustik">Acoustic Treatment</button><button data-m="kedap">Kedap Suara</button>';
