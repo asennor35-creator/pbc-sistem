@@ -1,0 +1,21 @@
+waktu: 2026-12-29T10:55:52Z
+commit: 34c20437ef221d967739147485a2f9066a15d0bb
+{"tambah_ok":false,"pesan":["You have already added this custom domain. Select another custom domain or check your project configuration."]}
+cek 1: {"status":"pending","verifikasi":{"status":"pending","error_message":"CNAME record not set"},"validasi":{"status":"pending","method":"http"}}
+cek dari server GitHub:
+/ 200 server: GitHub.com
+/jagatoko/ 200 server: GitHub.com
+/tamu/ 200 server: GitHub.com
+/jaga/ 200 server: GitHub.com
+status: success
+token terisi: YA
+account id terisi: YA
+https://6fb50faa.pbc-sistem.pages.dev
+Uploading... (159/162)
+Uploading... (160/162)
+Uploading... (161/162)
+Uploading... (162/162)
+✨ Success! Uploaded 3 files (159 already uploaded) (0.88 sec)
+
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://6fb50faa.pbc-sistem.pages.dev
